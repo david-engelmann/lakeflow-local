@@ -1,0 +1,23 @@
+[package]
+name = "lakeflow-sarif"
+description = "SARIF 2.1.0, JSON, Markdown, Mermaid, and DOT emitters with secret scrubbing for lakeflow-local"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+lakeflow-bundle.workspace = true
+lakeflow-dag.workspace = true
+lakeflow-exec.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

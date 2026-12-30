@@ -1,0 +1,32 @@
+[package]
+name = "lakeflow-dag"
+description = "Lakeflow / DLT SQL & Python pipeline parser, DAG builder, expectation analyzer, Auto-CDC validator, and Pipe SQL checker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+globset.workspace = true
+indexmap.workspace = true
+lakeflow-bundle.workspace = true
+petgraph.workspace = true
+pipesql-core.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlparser.workspace = true
+thiserror.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

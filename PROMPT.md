@@ -9,7 +9,7 @@ Build and ship a clean, launch-ready **`0.1.0`** of `lakeflow-local` — an offl
 - **Rust toolchain:** macOS — always start cargo/rustc shell commands with `export PATH="$HOME/.cargo/bin:$PATH"`.
 - **GitHub CLI:** prefix `gh` commands with `export PATH="/opt/homebrew/bin:$PATH"`.
 - **Live Databricks (optional tiny CLI validate probe ONLY, zero compute cost):**
-  - If helpful to cross-check `databricks bundle validate` output shapes, use CLI profile `explorer` (`https://dbc-c794b2b2-01dc.cloud.databricks.com`) locally on a synthetic temp bundle (`databricks bundle validate` is metadata-only — NEVER run `bundle deploy`, NEVER create pipelines/jobs/clusters!). Scrub any workspace host/ID before saving any fixture.
+  - If helpful to cross-check `databricks bundle validate` output shapes, use CLI profile `explorer` (`<workspace-host>`) locally on a synthetic temp bundle (`databricks bundle validate` is metadata-only — NEVER run `bundle deploy`, NEVER create pipelines/jobs/clusters!). Scrub any workspace host/ID before saving any fixture.
 - Read `AGENTS.md`, `SPEC.md`, and `.agent/rules/00-architecture.md` first.
 - Do NOT publish to crates.io yet (ensure `cargo package --workspace --allow-dirty` succeeds). Commit cleanly and push to `origin main` with green GitHub Actions CI.
 

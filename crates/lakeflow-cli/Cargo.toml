@@ -1,0 +1,36 @@
+[package]
+name = "lakeflow-cli"
+description = "Offline Databricks Asset Bundles and Lakeflow / DLT DAG, expectation, and Auto-CDC validator CLI with SARIF 2.1.0 output"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "lakeflow-local"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+indexmap.workspace = true
+lakeflow-bundle.workspace = true
+lakeflow-dag.workspace = true
+lakeflow-exec.workspace = true
+lakeflow-sarif.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

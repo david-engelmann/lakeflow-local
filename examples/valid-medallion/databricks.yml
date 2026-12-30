@@ -1,0 +1,50 @@
+bundle:
+  name: lakeflow_medallion_example
+
+variables:
+  catalog:
+    default: main
+  schema:
+    default: orders_dev
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://example.cloud.databricks.com
+  prod:
+    mode: production
+    workspace:
+      host: https://example.cloud.databricks.com
+    variables:
+      schema: orders_prod
+    resources:
+      pipelines:
+        medallion_orders:
+          development: false
+
+resources:
+  pipelines:
+    medallion_orders:
+      name: "[${bundle.target}] medallion_orders"
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      edition: ADVANCED
+      channel: CURRENT
+      development: true
+      libraries:
+        - file:
+            path: src/orders_medallion.sql
+        - file:
+            path: src/customers_cdc.py
+  jobs:
+    run_medallion_orders:
+      name: "[${bundle.target}] run_medallion_orders"
+      schedule:
+        quartz_cron_expression: "0 0 * * * ?"
+        timezone_id: UTC
+      tasks:
+        - task_key: refresh_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.medallion_orders.name}
