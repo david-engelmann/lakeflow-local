@@ -1,39 +1,66 @@
-# lakeflow-local
+<p align="center">
+  <img src="https://raw.githubusercontent.com/david-engelmann/lakeflow-local/main/docs/images/hero-banner.png" alt="lakeflow-local — Offline Databricks Asset Bundles &amp; Lakeflow / DLT Validator" width="100%" />
+</p>
 
-**Offline Databricks Asset Bundles & Lakeflow / DLT DAG, expectation, and Auto-CDC validator** — catches cycles, missing upstreams, invalid expectations, broken Auto-CDC configs, invalid Pipe SQL, and hardcoded secrets locally in PR CI in milliseconds, emitting **SARIF 2.1.0**, Markdown, JSON, and Mermaid DAGs with zero cloud credentials.
+<p align="center">
+  <a href="https://github.com/david-engelmann/lakeflow-local/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/david-engelmann/lakeflow-local/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/MSRV-1.95.0-f97316?style=flat-square" alt="MSRV 1.95.0" />
+  <a href="https://david-engelmann.github.io/lakeflow-local/demo.html"><img src="https://img.shields.io/badge/Interactive%20Demo-Live-10b981?style=flat-square" alt="Interactive Browser Demo" /></a>
+  <a href="https://david-engelmann.github.io/lakeflow-local/"><img src="https://img.shields.io/badge/Product%20Site-Docs-0ea5e9?style=flat-square" alt="Product Site" /></a>
+  <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="License: MIT" /></a>
+</p>
+
+<p align="center">
+  <a href="https://david-engelmann.github.io/lakeflow-local/"><strong>Product Site</strong></a> &middot;
+  <a href="https://david-engelmann.github.io/lakeflow-local/demo.html"><strong>Interactive Demo</strong></a> &middot;
+  <a href="#60-second-quickstart">Quickstart</a> &middot;
+  <a href="#architecture">Architecture</a> &middot;
+  <a href="#rule-ids">Rule IDs</a> &middot;
+  <a href="#benchmarks">Benchmarks</a> &middot;
+  <a href="https://localhouse.dev"><strong>localhouse.dev</strong></a> &middot;
+  <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/COMPATIBILITY.md">Compatibility</a> &middot;
+  <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/ROADMAP.md">Roadmap</a>
+</p>
+
+**Offline Databricks Asset Bundles (`databricks.yml`) & Lakeflow / DLT DAG, expectation, and Auto-CDC validator** — catches cycles, missing upstreams, invalid expectations, broken Auto-CDC configs, invalid Pipe SQL, and hardcoded secrets locally in PR CI in milliseconds, emitting **SARIF 2.1.0**, Markdown, JSON, and Mermaid DAGs with zero cloud credentials.
 
 > Not affiliated with or endorsed by Databricks.
 
-## Highlights
+---
 
-- **Asset Bundle validation (`LF001`–`LF013`):** structured YAML loading (`serde-saphyr`), recursive `include` glob merging with path-traversal and cycle protection, `${var.*}` / `${bundle.*}` / `${resources.*}` interpolation, target overrides, Quartz 6/7-field cron validation, job task DAG cycle detection, and secret scanning/redaction.
-- **Pipeline DAG, Expectation & Auto-CDC analysis (`LF100`–`LF402`):**
-  - **SQL:** `CREATE [OR REFRESH] [STREAMING] TABLE`, `MATERIALIZED VIEW`, `[TEMPORARY] VIEW`, `CREATE FLOW`, inline `CONSTRAINT ... EXPECT ... ON VIOLATION`, `APPLY CHANGES INTO`, `AUTO CDC INTO`, `LIVE.*`, and `STREAM(...)`.
-  - **Pipe Syntax (`|>`):** validated and lowered to DataFusion SQL via [`pipesql-core`](https://crates.io/crates/pipesql-core) `0.2.2`.
-  - **Python:** supports both classic `import dlt` and modern `from pyspark import pipelines as dp` (`@*.table`, `@*.materialized_view`, `@*.view`, `@*.expect*`, `*.read` / `read_stream`, `create_streaming_table`, `create_auto_cdc_flow`, `apply_changes`, and `spark.sql(...)`).
-  - **Graph invariants:** Tarjan SCC cycle detection (`petgraph`), missing upstream detection, duplicate definitions, orphaned views, streaming semantics mismatches, expectation contradiction/tautology/gold-PII policies, and Auto-CDC invariants.
-- **Offline DataFusion + Delta Lake dry-run (`lakeflow-exec`):** loads Parquet, CSV, JSON/JSONL/NDJSON, and local Delta Lake tables (`deltalake-core` `1.1.5`), maps 3-part Unity Catalog names onto flat local fixtures, runs SQL and lowered Pipe SQL stages, evaluates `expect` / `expect_or_drop` / `expect_or_fail`, and drops failing rows downstream.
-- **SARIF 2.1.0 & Secret Scrubbing:** emits OASIS SARIF 2.1.0 for GitHub Code Scanning, canonical JSON, GitHub PR Markdown, terminal text, Mermaid `flowchart LR`, and Graphviz DOT — every message, hint, path, and `plan` field is scrubbed for tokens, keys, JWTs, and workspace hosts.
+## Why `lakeflow-local`?
 
-## CLI Reference
+| | |
+|---|---|
+| **Real Structured Analyzers** | `serde-saphyr` YAML loader with `include` glob merging, tokenized SQL & Python parsers (`dlt` and `pyspark.pipelines as dp`), `petgraph` Tarjan SCC cycle detection — never fragile regex linters. |
+| **Pipe Syntax (`\|>`) via `pipesql-core`** | Reuses [`pipesql-core`](https://crates.io/crates/pipesql-core) `0.2.2` to validate Databricks SQL pipe operators (`LF400`/`LF401`) and lower them to DataFusion SQL for offline dry-runs. |
+| **Offline DataFusion + Delta Lake Dry-Run** | Evaluates `expect`, `expect_or_drop` (filtering downstream rows), and `expect_or_fail` locally over Parquet, CSV, JSON/JSONL, and native Delta Lake tables (`deltalake-core` `1.1.5`). |
+| **Secret-Scrubbed SARIF 2.1.0** | Native OASIS SARIF 2.1.0 for GitHub Code Scanning, PR Markdown tables, canonical `plan` JSON, Mermaid, and Graphviz DOT — scrubbing tokens, AWS keys, JWTs, and workspace hosts automatically. |
+
+---
+
+## 60-Second Quickstart
 
 ```bash
-# Validate databricks.yml + SQL/Python pipelines and emit SARIF 2.1.0
-lakeflow-local validate --path examples/valid-medallion --target prod --format sarif --fail-on warning
+# Install from GitHub (or build locally with cargo build --release)
+cargo install --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli
 
-# Supported validate formats: text | json | sarif | markdown
-lakeflow-local validate --path examples/valid-medallion --target prod --format markdown
+# Validate a clean medallion bundle (exit code 0)
+lakeflow-local validate --path examples/valid-medallion --target prod --format text --fail-on warning
+
+# Validate a broken PR bundle with cycle, bad Auto-CDC, Pipe error & planted key (exit code 3)
+lakeflow-local validate --path examples/broken-medallion --format text --fail-on error
+
+# Run offline DataFusion dry-run + expectation counters
+lakeflow-local test --path examples/valid-medallion --fixtures fixtures --format text --fail-on error
 
 # Render pipeline DAG (mermaid | dot | json)
 lakeflow-local graph --path examples/valid-medallion --format mermaid
 
-# Run offline DataFusion dry-run and expectation violation counters
-lakeflow-local test --path examples/valid-medallion --fixtures fixtures --format text --fail-on error
-
 # Emit canonical, secret-redacted Asset Bundle plan
 lakeflow-local plan --path examples/valid-medallion --target prod --format json
 
-# Scaffold a passing medallion Bronze -> Silver -> Gold project + CI workflow
+# Scaffold a passing Bronze -> Silver -> Gold project + CI workflow
 lakeflow-local init --out ./my-pipeline
 ```
 
@@ -46,16 +73,21 @@ lakeflow-local init --out ./my-pipeline
 | `2` | Invalid CLI usage |
 | `3` | Policy or validation failure (`--fail-on`) |
 
-## Rule IDs
+---
 
-| Range | Category |
-| --- | --- |
-| `LF001`–`LF013` | Asset Bundle schema, `include` globs, unresolved/cyclic `${var.*}`, targets, missing paths, Quartz cron, hardcoded secrets, job task DAGs |
-| `LF100`–`LF106` | Pipeline parse errors, DAG cycles, missing upstreams, duplicates, orphaned views, streaming read mismatches |
-| `LF200`–`LF204` | Expectation syntax, duplicate names, contradictory predicates, gold/PII missing `expect_or_fail`, constant predicates |
-| `LF210`–`LF213` | Local DataFusion dry-run violations (`expect_or_fail`, `expect_or_drop`, `expect`) and execution errors |
-| `LF300`–`LF305` | Auto-CDC invariants (`keys`, `sequence_by`, `stored_as_scd_type`, target streaming table, `source`, `track_history`) |
-| `LF400`–`LF402` | Pipe Syntax (`|>`) errors via `pipesql-core` and standard Databricks SQL syntax checks via `sqlparser` |
+## Architecture
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/david-engelmann/lakeflow-local/main/docs/images/architecture.png" alt="lakeflow-local 5-crate Rust architecture diagram" width="100%" />
+</p>
+
+- `crates/lakeflow-bundle` — `databricks.yml` parser, interpolator, secret scrubber, Quartz cron check, and shared diagnostics.
+- `crates/lakeflow-dag` — SQL & Python tokenizers/parsers, `pipesql-core` validation, expectation analyzer, Auto-CDC validator, and `petgraph` DAG engine.
+- `crates/lakeflow-exec` — offline DataFusion `55` + `deltalake-core` `1.1.5` dry-run executor.
+- `crates/lakeflow-sarif` — SARIF 2.1.0, JSON, Markdown, text, Mermaid, and Graphviz DOT emitters.
+- `crates/lakeflow-cli` — `lakeflow-local` CLI (`validate`, `graph`, `test`, `plan`, `init`).
+
+---
 
 ## Example DAG Output
 
@@ -79,9 +111,25 @@ flowchart LR
     silver_orders --> gold_daily_revenue
 ```
 
+---
+
+## Rule IDs
+
+| Range | Category |
+| --- | --- |
+| `LF001`–`LF013` | Asset Bundle schema, `include` globs, unresolved/cyclic `${var.*}`, targets, missing paths, Quartz cron, hardcoded secrets, job task DAGs |
+| `LF100`–`LF106` | Pipeline parse errors, DAG cycles, missing upstreams, duplicates, orphaned views, streaming read mismatches |
+| `LF200`–`LF204` | Expectation syntax, duplicate names, contradictory predicates, gold/PII missing `expect_or_fail`, constant predicates |
+| `LF210`–`LF213` | Local DataFusion dry-run violations (`expect_or_fail`, `expect_or_drop`, `expect`) and execution errors |
+| `LF300`–`LF305` | Auto-CDC invariants (`keys`, `sequence_by`, `stored_as_scd_type`, target streaming table, `source`, `track_history`) |
+| `LF400`–`LF402` | Pipe Syntax (`|>`) errors via `pipesql-core` and standard Databricks SQL syntax checks via `sqlparser` |
+
+---
+
 ## GitHub Actions (Code Scanning)
 
 ```yaml
+- uses: actions/checkout@v7
 - name: Validate Lakeflow bundle
   run: lakeflow-local validate --path . --target prod --format sarif --fail-on error > results.sarif
 - name: Upload SARIF
@@ -91,23 +139,19 @@ flowchart LR
     sarif_file: results.sarif
 ```
 
-## Benchmark (`0.1.0`)
+---
+
+## Benchmarks
 
 Measured with the `--release` binary on `examples/valid-medallion` (bundle YAML + SQL/Pipe Syntax + Python `@dp` Auto-CDC + SARIF 2.1.0 output):
 
-- **Hardware:** Apple M3 Max · 16 cores · 128 GB RAM (macOS)
-- **In-process `validate`:** `6 ms` (`OK — 0 errors, 0 warnings, 0 notes (6 ms)`)
-- **End-to-end CLI process + SARIF 2.1.0 (10 runs):** min `16.02 ms` · median `18.19 ms` · max `20.76 ms`
-  - Runs (ms): `[16.02, 16.15, 16.82, 17.50, 17.89, 18.19, 18.43, 19.32, 19.42, 20.76]`
-- **Offline DataFusion dry-run (`test`):** `33 ms` across 2 fixtures (CSV + JSONL) and 4 datasets (including Pipe SQL lowering)
+| Metric | Value | Hardware / Notes |
+| --- | --- | --- |
+| In-process `validate` | **6 ms** | Apple M3 Max · 16 cores · 128 GB RAM (macOS) |
+| End-to-end CLI + SARIF 2.1.0 (10 runs) | **18.19 ms median** | min `16.02 ms` · max `20.76 ms` |
+| Offline DataFusion dry-run (`test`) | **33 ms** | 2 fixtures (CSV + JSONL), 4 datasets, Pipe SQL lowering |
 
-## Workspace Crates
-
-- `crates/lakeflow-bundle` — `databricks.yml` parser, interpolator, secret scrubber, Quartz cron check, and shared diagnostics.
-- `crates/lakeflow-dag` — SQL & Python tokenizers/parsers, `pipesql-core` validation, expectation analyzer, Auto-CDC validator, and `petgraph` DAG engine.
-- `crates/lakeflow-exec` — offline DataFusion + `deltalake-core` dry-run executor.
-- `crates/lakeflow-sarif` — SARIF 2.1.0, JSON, Markdown, text, Mermaid, and Graphviz DOT emitters.
-- `crates/lakeflow-cli` — `lakeflow-local` CLI (`validate`, `graph`, `test`, `plan`, `init`).
+---
 
 ## Part of [localhouse.dev](https://localhouse.dev)
 
@@ -115,7 +159,7 @@ Measured with the `--release` binary on `examples/valid-medallion` (bundle YAML 
 
 ## Documentation
 
-- [SPEC.md](SPEC.md) · [COMPATIBILITY.md](COMPATIBILITY.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md)
+- [SPEC.md](SPEC.md) · [COMPATIBILITY.md](COMPATIBILITY.md) · [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md)
 
 ## License
 

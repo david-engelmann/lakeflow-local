@@ -1,5 +1,12 @@
 //! Databricks Asset Bundles (`databricks.yml`) parser, interpolator, secret scrubber,
 //! and shared diagnostic types for `lakeflow-local`.
+//!
+//! ```
+//! let token = format!("dapi{}", "a1b2c3d4".repeat(4));
+//! let scrubbed = lakeflow_bundle::scrub_secrets(&format!("auth={token}"));
+//! assert!(!scrubbed.contains(&token));
+//! assert!(scrubbed.contains("[REDACTED_DATABRICKS_TOKEN]"));
+//! ```
 
 pub mod bundle;
 pub mod cron_check;

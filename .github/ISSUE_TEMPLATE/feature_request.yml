@@ -1,0 +1,22 @@
+name: Feature or Rule Request
+description: Request a new validation rule, Lakeflow/DAB syntax support, or DX improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem & Desired Behavior
+      description: What capability, rule, or Databricks syntax support would improve your offline/CI workflow?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example Input / Output
+      description: Scrubbed YAML, SQL, or Python snippet showing the expected diagnostic or behavior.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / Workarounds Considered
+      description: How are you handling this today?

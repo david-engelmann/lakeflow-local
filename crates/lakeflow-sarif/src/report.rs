@@ -169,3 +169,39 @@ pub fn render_test_text(report: &DryRunReport, elapsed_ms: u128) -> String {
 pub fn render_test_json(report: &DryRunReport) -> Result<String, serde_json::Error> {
     serde_json::to_string_pretty(report)
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use lakeflow_bundle::Location;
+    use serde_json::Value;
+
+    #[test]
+    fn markdown_escapes_pipes_and_scrubs_secrets() {
+        let token = format!("dapi{}", "1f2e3d4c".repeat(4));
+        let diags = vec![
+            Diagnostic::new("LF401", Severity::Error, format!("bad |> RENAME {token}"))
+                .with_location(Location::new("src/pipe.sql", 7, 1)),
+            Diagnostic::new("LF104", Severity::Warning, "unused view"),
+            Diagnostic::new("LF212", Severity::Note, "warn metric"),
+        ];
+
+        let md = render_markdown(&diags, 12);
+        assert!(md.contains("**1 error(s)** · **1 warning(s)** · **1 note(s)** · `12 ms`"));
+        assert!(md.contains("\\|> RENAME"));
+        assert!(!md.contains(&token));
+        assert!(md.contains("[REDACTED_DATABRICKS_TOKEN]"));
+
+        let json_str = render_json(&diags, 12).unwrap();
+        assert!(!json_str.contains(&token));
+        let val: Value = serde_json::from_str(&json_str).unwrap();
+        assert_eq!(val["summary"]["errors"], 1);
+        assert_eq!(val["summary"]["warnings"], 1);
+        assert_eq!(val["summary"]["notes"], 1);
+
+        let text = render_text(&diags, 12);
+        assert!(text.contains("Summary: 1 error(s), 1 warning(s), 1 note(s) (12 ms)"));
+        assert!(!text.contains(&token));
+    }
+}

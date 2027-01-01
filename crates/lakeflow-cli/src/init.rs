@@ -152,7 +152,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run lakeflow-local validation (SARIF)
         run: lakeflow-local validate --path . --target prod --format sarif --fail-on error > results.sarif
       - name: Upload SARIF to GitHub Code Scanning

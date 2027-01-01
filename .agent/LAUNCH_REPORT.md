@@ -46,5 +46,13 @@ Measured on `examples/valid-medallion`:
 
 - `macos-latest` workflows are isolated in `.github/workflows/macos-advisory.yml` and `.github/workflows/release-macos.yml` (`schedule` / `workflow_dispatch` only).
 - Ready to tag `v0.1.0` and configure crates.io trusted publishing when ready to publish.
-- Minor future follow-up: bump `actions/checkout@v4` to Node 24-native action version when updating workflows (currently shows a non-blocking GitHub Actions deprecation annotation).
 - History note: initial bootstrap commit `a9b0941` contained a workspace host string in `PROMPT.md`; it was scrubbed from HEAD in `684bc0e`.
+
+## Launch Polish Pass (2027-01-01)
+
+- **Packaging & toolchain:** added `rust-toolchain.toml`, `readme`/`documentation` metadata across all 5 crates, and `[package.metadata.binstall]` on `lakeflow-cli`.
+- **Additional tests:** added 4 unit tests in `lakeflow-sarif` (`sarif.rs`, `graph.rs`, `report.rs`) plus 3 offline doc-tests (`lakeflow-bundle`, `lakeflow-dag`, `lakeflow-sarif`) — 27 total passing tests.
+- **Examples & community hygiene:** added `examples/broken-medallion/` (exit `3`, 13 SARIF 2.1.0 results), `examples/README.md`, `.github/dependabot.yml`, `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/{config,bug_report,feature_request}.yml`, `CODE_OF_CONDUCT.md`, `ROADMAP.md`, and multi-stage `Dockerfile`.
+- **CI & Pages workflows:** upgraded `actions/checkout@v4` -> `actions/checkout@v7` across all workflows (and `init.rs` scaffold), added `examples/broken-medallion` exit-`3` + SARIF check, extended secret leak scan to `.html`/`.css`/`.js`, and added `.github/workflows/pages.yml`.
+- **Visual assets, product site & interactive playground:** rendered 2× matte-obsidian `docs/images/hero-banner.png`, `docs/images/architecture.png`, and `site/assets/og-card.png`; shipped `site/index.html` and `site/demo.html` (3 presets, client-side validator, SARIF/Markdown/SVG DAG/dry-run tabs); upgraded `README.md` to flagship `localhouse.dev` style.
+- **Verification:** `fmt`, `clippy -D warnings`, `test --workspace` (24 unit/e2e + 3 doc-tests), `doc -D warnings`, `cargo deny check`, `cargo package --workspace --allow-dirty --no-verify --offline`, `actionlint` (5 workflows), `examples/valid-medallion` (exit `0`), `examples/broken-medallion` (exit `3`, 13 SARIF results), and secret leak scan clean across 60 files.

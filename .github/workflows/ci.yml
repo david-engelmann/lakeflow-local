@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -33,13 +33,21 @@ jobs:
         run: cargo run --bin lakeflow-local -- validate --path examples/valid-medallion --target prod --format sarif --fail-on warning > /tmp/lakeflow.sarif
       - name: Dry-run example medallion bundle
         run: cargo run --bin lakeflow-local -- test --path examples/valid-medallion --fixtures fixtures --format text --fail-on error
+      - name: Verify broken medallion bundle catches failures (exit 3 + SARIF 2.1.0)
+        run: |
+          set +e
+          cargo run --bin lakeflow-local -- validate --path examples/broken-medallion --format sarif --fail-on error > /tmp/broken.sarif
+          rc=$?
+          set -e
+          test "$rc" -eq 3
+          python3 -c "import json; d=json.load(open('/tmp/broken.sarif')); assert d['version']=='2.1.0' and len(d['runs'][0]['results'])>=8"
 
   msrv:
     name: MSRV Check (1.95.0)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.95.0
       - uses: Swatinem/rust-cache@v2
       - name: Check MSRV compilation
@@ -49,14 +57,14 @@ jobs:
     name: Supply Chain (cargo-deny)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
 
   secret-leak-scan:
     name: Secret Leak Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Scan repository files for secret-shaped strings
         run: |
           python3 - <<'PY'
@@ -79,7 +87,7 @@ jobs:
                   continue
               if any(part in skip_dirs for part in p.parts):
                   continue
-              if p.suffix.lower() in {".rs", ".yml", ".yaml", ".toml", ".md", ".sql", ".py", ".csv", ".json", ".jsonl"}:
+              if p.suffix.lower() in {".rs", ".yml", ".yaml", ".toml", ".md", ".sql", ".py", ".csv", ".json", ".jsonl", ".html", ".css", ".js"}:
                   targets.append(p)
 
           failures = []

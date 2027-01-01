@@ -1,5 +1,16 @@
 //! Lakeflow / DLT SQL & Python pipeline parser, DAG builder, expectation analyzer,
 //! Auto-CDC validator, and Pipe SQL (`|>`) checker backed by `pipesql-core`.
+//!
+//! ```
+//! let parsed = lakeflow_dag::parse_sql_pipeline(
+//!     "orders.sql",
+//!     "CREATE OR REFRESH STREAMING TABLE bronze AS SELECT 1 AS id;
+//!      CREATE OR REFRESH MATERIALIZED VIEW silver AS FROM LIVE.bronze |> SELECT id;",
+//! );
+//! let result = lakeflow_dag::analyze_parsed_files(&[parsed]);
+//! assert!(result.diagnostics.is_empty());
+//! assert_eq!(result.graph.topological_order, vec!["bronze", "silver"]);
+//! ```
 
 pub mod dag;
 pub mod expectation;

@@ -1,0 +1,34 @@
+bundle:
+  name: broken_medallion_example
+
+variables:
+  catalog:
+    default: main
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://example.cloud.databricks.com
+
+resources:
+  pipelines:
+    broken_pipe:
+      name: "${var.missing_env} broken_orders"
+      catalog: ${var.catalog}
+      schema: dev_schema
+      configuration:
+        api_token: "hardcoded-demo-value-do-not-use"
+      libraries:
+        - file:
+            path: src/broken_pipeline.sql
+  jobs:
+    nightly_refresh:
+      schedule:
+        quartz_cron_expression: "0 0 * * *"
+        timezone_id: UTC
+      tasks:
+        - task_key: run_pipe
+          pipeline_task:
+            pipeline_id: broken_pipe

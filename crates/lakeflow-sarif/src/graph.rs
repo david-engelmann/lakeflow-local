@@ -122,3 +122,92 @@ fn sanitize_id(name: &str) -> String {
 fn escape_dot(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use lakeflow_dag::model::{PipelineEdge, PipelineNode};
+
+    fn sample_graph() -> PipelineGraph {
+        PipelineGraph {
+            nodes: vec![
+                PipelineNode {
+                    name: "ext.raw.events".to_string(),
+                    kind: "external_source".to_string(),
+                    is_external: true,
+                    expectation_count: 0,
+                    file: String::new(),
+                },
+                PipelineNode {
+                    name: "bronze_events".to_string(),
+                    kind: "streaming_table".to_string(),
+                    is_external: false,
+                    expectation_count: 0,
+                    file: "src/p.sql".to_string(),
+                },
+                PipelineNode {
+                    name: "dim_users".to_string(),
+                    kind: "streaming_table".to_string(),
+                    is_external: false,
+                    expectation_count: 1,
+                    file: "src/p.py".to_string(),
+                },
+                PipelineNode {
+                    name: "cyc\"a".to_string(),
+                    kind: "materialized_view".to_string(),
+                    is_external: false,
+                    expectation_count: 0,
+                    file: "src/p.sql".to_string(),
+                },
+            ],
+            edges: vec![
+                PipelineEdge {
+                    from: "ext.raw.events".to_string(),
+                    to: "bronze_events".to_string(),
+                    is_streaming: true,
+                    label: None,
+                    in_cycle: false,
+                },
+                PipelineEdge {
+                    from: "bronze_events".to_string(),
+                    to: "dim_users".to_string(),
+                    is_streaming: true,
+                    label: Some("CDC SCD2".to_string()),
+                    in_cycle: false,
+                },
+                PipelineEdge {
+                    from: "cyc\"a".to_string(),
+                    to: "cyc\"a".to_string(),
+                    is_streaming: false,
+                    label: None,
+                    in_cycle: true,
+                },
+            ],
+            cycles: vec![vec!["cyc\"a".to_string(), "cyc\"a".to_string()]],
+            topological_order: vec![],
+        }
+    }
+
+    #[test]
+    fn renders_mermaid_with_external_stream_cdc_and_cycle() {
+        let m = render_mermaid(&sample_graph());
+        assert!(m.starts_with("flowchart LR\n"));
+        assert!(m.contains("stroke-dasharray: 5 5"));
+        assert!(m.contains("==>|\"stream\"|"));
+        assert!(m.contains("-->|\"CDC SCD2\"|"));
+        assert!(m.contains("-.cycle.->"));
+        assert!(m.contains("stroke:#dc2626"));
+    }
+
+    #[test]
+    fn renders_dot_escaping_quotes_and_highlighting_cycles() {
+        let dot = render_dot(&sample_graph());
+        assert!(dot.starts_with("digraph lakeflow {"));
+        assert!(dot.contains("style=dashed"));
+        assert!(dot.contains("label=\"CDC SCD2\""));
+        assert!(dot.contains("label=\"stream\""));
+        assert!(dot.contains("color=\"red\""));
+        assert!(dot.contains("cyc\\\"a"));
+    }
+}

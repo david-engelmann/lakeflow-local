@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a bug, false positive/negative rule, or crash in lakeflow-local.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue in `lakeflow-local`. Never paste real tokens, secrets, or private Databricks hostnames.
+  - type: input
+    id: version
+    attributes:
+      label: lakeflow-local version
+      description: Output of `lakeflow-local --version` (or crate version from `Cargo.lock`).
+      placeholder: "lakeflow-local 0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Asset Bundles YAML (LF001-LF013)
+        - SQL & Pipe Syntax (LF100, LF400-LF402)
+        - Python @dlt / @dp Parser (LF100-LF106)
+        - Auto-CDC Validator (LF300-LF305)
+        - Expectations & Policy (LF200-LF204)
+        - DataFusion / Delta Dry-Run (LF210-LF213)
+        - SARIF / Markdown / Graph Output
+        - CLI (validate / graph / test / plan / init)
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      description: Scrubbed `databricks.yml`, SQL/Python snippet, and command needed to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Expected vs Actual Behavior
+      description: Include scrubbed rule IDs, output, or exit code.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating System & Architecture
+      placeholder: "macOS arm64 / Ubuntu 24.04 x86_64"

@@ -8,8 +8,15 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation = "https://docs.rs/lakeflow-cli"
+readme = "../../README.md"
 keywords.workspace = true
 categories.workspace = true
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/lakeflow-local-v{ version }-{ target }.tar.gz"
+bin-dir = "lakeflow-local"
+pkg-fmt = "tgz"
 
 [[bin]]
 name = "lakeflow-local"

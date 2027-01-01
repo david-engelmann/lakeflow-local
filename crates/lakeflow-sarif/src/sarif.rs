@@ -198,3 +198,46 @@ pub fn render_sarif(
 
     serde_json::to_string_pretty(&log)
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use lakeflow_bundle::{Location, Severity};
+    use serde_json::Value;
+
+    #[test]
+    fn renders_valid_sarif_with_unknown_rule_fallback_and_secret_scrubbing() {
+        let token = format!("dapi{}", "9a8b7c6d".repeat(4));
+        let host = format!("https://{}.{}", "dbc-99990000-beef", "cloud.databricks.com");
+        let diags = vec![
+            Diagnostic::new("LF010", Severity::Error, format!("leak {token}"))
+                .with_location(Location::new(format!("{host}/pipe.sql"), 3, 5))
+                .with_help(format!("remove {token}")),
+            Diagnostic::new("LF999", Severity::Warning, "custom rule check"),
+        ];
+
+        let raw = render_sarif(&diags, "0.1.0").unwrap();
+        assert!(!raw.contains(&token), "SARIF leaked token!");
+        assert!(!raw.contains("dbc-99990000-beef"), "SARIF leaked host!");
+
+        let val: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(val["$schema"], SARIF_SCHEMA);
+        assert_eq!(val["version"], "2.1.0");
+        let rules = val["runs"][0]["tool"]["driver"]["rules"]
+            .as_array()
+            .unwrap();
+        assert!(rules.iter().any(|r| r["id"] == "LF010"));
+        assert!(rules.iter().any(|r| r["id"] == "LF999"));
+        let res = val["runs"][0]["results"].as_array().unwrap();
+        assert_eq!(res.len(), 2);
+        assert_eq!(res[0]["level"], "error");
+        assert!(
+            res[0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+                .as_str()
+                .unwrap()
+                .contains("[REDACTED_HOST]")
+        );
+        assert_eq!(res[1]["level"], "warning");
+    }
+}

@@ -1,4 +1,14 @@
 //! SARIF 2.1.0, JSON, Markdown, text, Mermaid, and DOT formatters with secret scrubbing.
+//!
+//! ```
+//! use lakeflow_bundle::{Diagnostic, Location, Severity};
+//!
+//! let diag = Diagnostic::new("LF101", Severity::Error, "Cycle detected")
+//!     .with_location(Location::new("src/orders.sql", 4, 1));
+//! let json = lakeflow_sarif::render_sarif(&[diag], "0.1.0").unwrap();
+//! let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+//! assert_eq!(parsed["version"], "2.1.0");
+//! ```
 
 pub mod graph;
 pub mod report;
