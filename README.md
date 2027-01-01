@@ -34,7 +34,8 @@
 |---|---|
 | **Real Structured Analyzers** | `serde-saphyr` YAML loader with `include` glob merging, tokenized SQL & Python parsers (`dlt` and `pyspark.pipelines as dp`), `petgraph` Tarjan SCC cycle detection — never fragile regex linters. |
 | **Pipe Syntax (`\|>`) via `pipesql-core`** | Reuses [`pipesql-core`](https://crates.io/crates/pipesql-core) `0.2.2` to validate Databricks SQL pipe operators (`LF400`/`LF401`) and lower them to DataFusion SQL for offline dry-runs. |
-| **Offline DataFusion + Delta Lake Dry-Run** | Evaluates `expect`, `expect_or_drop` (filtering downstream rows), and `expect_or_fail` locally over Parquet, CSV, JSON/JSONL, and native Delta Lake tables (`deltalake-core` `1.1.5`). |
+| **Policy, Diff, LSP & Action (`v0.2.0`)** | `.lakeflow.toml` rule disables/overrides/gold-PII config, inline `lakeflow:ignore` comments, `plan --compare <target>`, SQL projection column contract (`LF107`), Python `for` loop expansion, stdio `lakeflow-local lsp`, and reusable `action.yml`. |
+| **Offline DataFusion + Delta Lake Dry-Run** | Evaluates `expect`, `expect_or_drop` (filtering downstream rows), `expect_or_fail`, and Auto-CDC SCD1/SCD2 simulation locally over Parquet, CSV, JSON/JSONL, and native Delta Lake tables (`deltalake-core` `1.1.5`). |
 | **Secret-Scrubbed SARIF 2.1.0** | Native OASIS SARIF 2.1.0 for GitHub Code Scanning, PR Markdown tables, canonical `plan` JSON, Mermaid, and Graphviz DOT — scrubbing tokens, AWS keys, JWTs, and workspace hosts automatically. |
 
 ---
@@ -59,6 +60,15 @@ lakeflow-local graph --path examples/valid-medallion --format mermaid
 
 # Emit canonical, secret-redacted Asset Bundle plan
 lakeflow-local plan --path examples/valid-medallion --target prod --format json
+
+# Validate with .lakeflow.toml policy (auto-loaded or via --config)
+lakeflow-local validate --path examples/valid-medallion --target prod --config .lakeflow.toml --format sarif
+
+# Compare resolved dev vs prod Asset Bundle targets
+lakeflow-local plan --path examples/valid-medallion --target dev --compare prod --format text
+
+# Run stdio Language Server Protocol (LSP) diagnostics + rule hover docs
+lakeflow-local lsp
 
 # Scaffold a passing Bronze -> Silver -> Gold project + CI workflow
 lakeflow-local init --out ./my-pipeline
@@ -118,7 +128,7 @@ flowchart LR
 | Range | Category |
 | --- | --- |
 | `LF001`–`LF013` | Asset Bundle schema, `include` globs, unresolved/cyclic `${var.*}`, targets, missing paths, Quartz cron, hardcoded secrets, job task DAGs |
-| `LF100`–`LF106` | Pipeline parse errors, DAG cycles, missing upstreams, duplicates, orphaned views, streaming read mismatches |
+| `LF100`–`LF107` | Pipeline parse errors, DAG cycles, missing upstreams, duplicates, orphaned views, streaming read mismatches, expectation unknown column |
 | `LF200`–`LF204` | Expectation syntax, duplicate names, contradictory predicates, gold/PII missing `expect_or_fail`, constant predicates |
 | `LF210`–`LF213` | Local DataFusion dry-run violations (`expect_or_fail`, `expect_or_drop`, `expect`) and execution errors |
 | `LF300`–`LF305` | Auto-CDC invariants (`keys`, `sequence_by`, `stored_as_scd_type`, target streaming table, `source`, `track_history`) |
@@ -130,8 +140,12 @@ flowchart LR
 
 ```yaml
 - uses: actions/checkout@v7
-- name: Validate Lakeflow bundle
-  run: lakeflow-local validate --path . --target prod --format sarif --fail-on error > results.sarif
+- uses: david-engelmann/lakeflow-local@v0.2.0
+  with:
+    path: .
+    target: prod
+    fail-on: error
+    sarif-file: results.sarif
 - name: Upload SARIF
   if: always()
   uses: github/codeql-action/upload-sarif@v3

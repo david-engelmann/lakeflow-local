@@ -2,16 +2,17 @@
 
 > Not affiliated with or endorsed by Databricks.
 
-## Supported Specifications (v0.1.0)
+## Supported Specifications (v0.2.0)
 
 | Area | Supported | Notes / Out of Scope |
 | --- | --- | --- |
-| Databricks Asset Bundles (`databricks.yml`) | `bundle`, `include` globs, `variables`, `targets`, `resources.pipelines`, `resources.jobs`, `${var.*}`, `${bundle.*}`, `${resources.*}`, Quartz 6/7-field cron | Does not deploy bundles or invoke workspace APIs |
-| Lakeflow / DLT SQL | `CREATE [OR REFRESH] [STREAMING] TABLE`, `MATERIALIZED VIEW`, `[TEMPORARY] VIEW`, `CREATE FLOW`, `CONSTRAINT ... EXPECT ... ON VIOLATION`, `APPLY CHANGES INTO`, `AUTO CDC INTO`, `LIVE.*`, `STREAM(...)` | Procedural SQL scripting and runtime UDF bodies are not executed |
+| Databricks Asset Bundles (`databricks.yml`) | `bundle`, `include` globs, `variables`, `targets`, `resources.pipelines`, `resources.jobs`, `${var.*}`, `${bundle.*}`, `${resources.*}`, Quartz 6/7-field cron, `plan --compare` | Does not deploy bundles or invoke workspace APIs |
+| Policy & Ignores | `.lakeflow.toml` (`--config`), `[rules]` disable/severity overrides, `[expectations]` gold/PII config, inline `--`/`# lakeflow:ignore` & `ignore-next-line` | — |
+| Lakeflow / DLT SQL | `CREATE [OR REFRESH] [STREAMING] TABLE`, `MATERIALIZED VIEW`, `[TEMPORARY] VIEW`, `CREATE FLOW`, `CONSTRAINT ... EXPECT ... ON VIOLATION`, `APPLY CHANGES INTO`, `AUTO CDC INTO`, `LIVE.*`, `STREAM(...)`, explicit `SELECT` projection check (`LF107`) | Procedural SQL scripting and runtime UDF bodies are not executed |
 | Databricks Pipe Syntax (`|>`) | Validated & lowered via `pipesql-core 0.2.2` (`PipeDialect::Databricks` -> `Dialect::DataFusion`) | GoogleSQL-only operators (`|> RENAME`, `|> DISTINCT`) are flagged as `LF401` |
-| Lakeflow / DLT Python | `import dlt`, `from pyspark import pipelines as dp`, `@*.table`, `@*.materialized_view`, `@*.view`, `@*.temporary_view`, `@*.expect*`, `*.read`/`read_stream`, `create_streaming_table`, `create_auto_cdc_flow`, `apply_changes`, `spark.sql(...)` | Arbitrary PySpark DataFrame transformations are not executed locally |
-| Local Dry-Run Fixtures | Parquet, CSV (with header), JSON/NDJSON/JSONL, local Delta Lake tables (`deltalake-core 1.1.5`) | Cloud object stores (`s3://`, `abfss://`, `gs://`) are out of scope |
-| Diagnostics & Graphs | SARIF 2.1.0, JSON, Markdown, text, Mermaid `flowchart LR`, Graphviz DOT | — |
+| Lakeflow / DLT Python | `import dlt`, `from pyspark import pipelines as dp`, `@*.table`, `@*.materialized_view`, `@*.view`, `@*.temporary_view`, `@*.expect*`, `*.read`/`read_stream`, `create_streaming_table`, `create_auto_cdc_flow`, `apply_changes`, `spark.sql(...)`, static `for <var> in ["..."]:` loops | Arbitrary PySpark DataFrame transformations are not executed locally |
+| Local Dry-Run Fixtures | Parquet, CSV (with header), JSON/NDJSON/JSONL, local Delta Lake tables (`deltalake-core 1.1.5`), Auto-CDC SCD1/SCD2 simulation in DataFusion | Cloud object stores (`s3://`, `abfss://`, `gs://`) are out of scope |
+| Editor & CI Integration | SARIF 2.1.0, JSON, Markdown, text, Mermaid `flowchart LR`, Graphviz DOT, stdio LSP (`lakeflow-local lsp`), composite `action.yml` | — |
 
 ## Rule ID Stability
 

@@ -1,18 +1,26 @@
 //! Typed pipeline DAG construction, cycle detection, Auto-CDC validation, and
 //! topological ordering backed by `petgraph`.
 
-use crate::expectation::validate_dataset_expectations;
+use crate::expectation::validate_dataset_expectations_with_policy;
 use crate::model::{
     AnalysisResult, AutoCdcFlow, Dataset, ParsedFile, PipelineEdge, PipelineGraph, PipelineNode,
 };
-use lakeflow_bundle::{Diagnostic, Location, Severity};
+use lakeflow_bundle::{Diagnostic, ExpectationsPolicy, InlineIgnores, Location, Severity};
 use petgraph::algo::{tarjan_scc, toposort};
 use petgraph::graph::{DiGraph, NodeIndex};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Aggregates parsed SQL/Python files, checks expectations & Auto-CDC invariants,
-/// and builds/validates the typed pipeline DAG.
+/// and builds/validates the typed pipeline DAG using default policy.
 pub fn analyze_parsed_files(files: &[ParsedFile]) -> AnalysisResult {
+    analyze_parsed_files_with_policy(files, &ExpectationsPolicy::default())
+}
+
+/// Aggregates parsed SQL/Python files using an explicit [`ExpectationsPolicy`].
+pub fn analyze_parsed_files_with_policy(
+    files: &[ParsedFile],
+    policy: &ExpectationsPolicy,
+) -> AnalysisResult {
     let mut diagnostics = Vec::new();
     let mut datasets = Vec::new();
     let mut auto_cdc_flows = Vec::new();
@@ -23,14 +31,29 @@ pub fn analyze_parsed_files(files: &[ParsedFile]) -> AnalysisResult {
         auto_cdc_flows.extend(f.auto_cdc_flows.clone());
     }
 
-    build_and_validate_dag(datasets, auto_cdc_flows, diagnostics)
+    build_and_validate_dag_with_policy(datasets, auto_cdc_flows, diagnostics, policy)
 }
 
-/// Builds and validates a pipeline DAG from extracted datasets and Auto-CDC flows.
+/// Builds and validates a pipeline DAG from extracted datasets and Auto-CDC flows using default policy.
 pub fn build_and_validate_dag(
     datasets: Vec<Dataset>,
     auto_cdc_flows: Vec<AutoCdcFlow>,
+    diagnostics: Vec<Diagnostic>,
+) -> AnalysisResult {
+    build_and_validate_dag_with_policy(
+        datasets,
+        auto_cdc_flows,
+        diagnostics,
+        &ExpectationsPolicy::default(),
+    )
+}
+
+/// Builds and validates a pipeline DAG with an explicit [`ExpectationsPolicy`].
+pub fn build_and_validate_dag_with_policy(
+    datasets: Vec<Dataset>,
+    auto_cdc_flows: Vec<AutoCdcFlow>,
     mut diagnostics: Vec<Diagnostic>,
+    policy: &ExpectationsPolicy,
 ) -> AnalysisResult {
     if datasets.is_empty() && auto_cdc_flows.is_empty() {
         diagnostics.push(
@@ -46,13 +69,14 @@ pub fn build_and_validate_dag(
             auto_cdc_flows,
             graph: PipelineGraph::default(),
             diagnostics,
+            inline_ignores: InlineIgnores::default(),
         };
     }
 
     // Index datasets by normalized name and check LF103 duplicates.
     let mut dataset_index: BTreeMap<String, Dataset> = BTreeMap::new();
     for ds in &datasets {
-        validate_dataset_expectations(ds, &mut diagnostics);
+        validate_dataset_expectations_with_policy(ds, policy, &mut diagnostics);
         if let Some(existing) = dataset_index.get(&ds.normalized_name) {
             // Allow `create_streaming_table` target shell + separate append flow/query definition.
             if existing.is_target_shell && !ds.is_target_shell {
@@ -343,6 +367,7 @@ pub fn build_and_validate_dag(
             topological_order,
         },
         diagnostics,
+        inline_ignores: InlineIgnores::default(),
     }
 }
 

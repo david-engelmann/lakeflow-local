@@ -38,6 +38,7 @@ jobs:
   publish-crates:
     name: Publish Workspace Crates to crates.io
     needs: [build-linux]
+    if: ${{ vars.CRATES_IO_ENABLED == 'true' || vars.CRATES_IO_BOOTSTRAP == 'true' }}
     runs-on: ubuntu-latest
     environment: crates-io
     permissions:

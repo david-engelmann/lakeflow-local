@@ -58,13 +58,18 @@
       background: var(--accent); color: #fff; font-family: "SF Mono", Menlo, monospace;
       font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
     }
-    .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; font-size: 0.88rem; color: var(--muted); }
+    .nav-links { display: flex; flex-wrap: nowrap; white-space: nowrap; align-items: center; gap: 16px; font-size: 0.86rem; color: var(--muted); }
     .nav-links a:hover { color: var(--text); }
     .nav-cta {
       background: var(--accent-soft); border: 1px solid rgba(249, 115, 22, 0.45);
       color: #ffedd5 !important; padding: 6px 13px; border-radius: 8px; font-weight: 600;
     }
     .nav-cta:hover { background: var(--accent); color: #fff !important; }
+    @media (max-width: 900px) {
+      .nav-inner { padding: 12px 18px; }
+      .nav-links { gap: 12px; font-size: 0.82rem; }
+      .nav-links .nav-hide-sm { display: none; }
+    }
 
     .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 
@@ -225,11 +230,11 @@
       </a>
       <div class="nav-links">
         <a href="#features">Features</a>
-        <a href="#architecture">Architecture</a>
+        <a class="nav-hide-sm" href="#architecture">Architecture</a>
         <a href="#rules">Rules</a>
-        <a href="#benchmarks">Benchmarks</a>
+        <a class="nav-hide-sm" href="#benchmarks">Benchmarks</a>
         <a href="https://github.com/david-engelmann/lakeflow-local">GitHub</a>
-        <a href="https://localhouse.dev">localhouse.dev</a>
+        <a class="nav-hide-sm" href="https://localhouse.dev">localhouse.dev</a>
         <a class="nav-cta" href="demo.html">Interactive Demo</a>
       </div>
     </div>
@@ -273,7 +278,7 @@
   <section id="benchmarks" class="alt">
     <div class="container">
       <div class="sec-head">
-        <div class="sec-eyebrow">Benchmarks &middot; v0.1.0 Release Build</div>
+        <div class="sec-eyebrow">Benchmarks &middot; v0.2.0 Release Build</div>
         <h2>Fast Enough for Every Pull Request</h2>
         <p class="sec-sub">Measured offline on <code>examples/valid-medallion</code> (Apple M3 Max, 16 cores, 128 GB RAM, macOS).</p>
       </div>
@@ -333,12 +338,12 @@
         <div class="card">
           <div class="card-tag">LF400 &ndash; LF402</div>
           <h3>Pipe Syntax (|&gt;) &amp; SQL</h3>
-          <p>Reuses <code>pipesql-core 0.2.2</code> to catch Databricks Pipe SQL syntax errors and unsupported GoogleSQL-only operators like <code>|&gt; RENAME</code>, plus <code>sqlparser</code> DatabricksDialect checks.</p>
+          <p>Reuses <code>pipesql-core 0.2.2</code> for Databricks Pipe SQL errors (<code>LF400</code>/<code>LF401</code>), validates explicit SELECT expectation columns (<code>LF107</code>), and expands static Python <code>for</code> loops.</p>
         </div>
         <div class="card">
-          <div class="card-tag">PR Ready</div>
-          <h3>SARIF 2.1.0 &amp; Secret Scrubbing</h3>
-          <p>Emits GitHub Code Scanning SARIF 2.1.0, PR Markdown tables, canonical <code>plan</code> JSON, Mermaid, and Graphviz DOT &mdash; scrubbing tokens, AWS keys, JWTs, and workspace hosts automatically.</p>
+          <div class="card-tag">v0.2.0 DX</div>
+          <h3>Policy, Diff, LSP &amp; GitHub Action</h3>
+          <p>Includes <code>.lakeflow.toml</code> policy + inline ignores, Auto-CDC SCD1/2 dry-run simulation, <code>plan --compare</code> target diffs, stdio <code>lakeflow-local lsp</code> with hover docs, and root <code>action.yml</code>.</p>
         </div>
       </div>
     </div>
@@ -461,7 +466,7 @@ Loaded 2 fixture(s), evaluated 4 dataset(s) (33 ms)
       cargo: "cargo install --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli",
       binstall: "cargo binstall --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli",
       docker: "docker build -t lakeflow-local . && docker run --rm -v \"$PWD:/workspace\" lakeflow-local validate --path . --format sarif",
-      gha: "- uses: actions/checkout@v7\n- run: lakeflow-local validate --path . --target prod --format sarif > results.sarif\n- uses: github/codeql-action/upload-sarif@v3\n  with:\n    sarif_file: results.sarif"
+      gha: "- uses: actions/checkout@v7\n- uses: david-engelmann/lakeflow-local@v0.2.0\n  with:\n    path: .\n    target: prod\n    sarif-file: results.sarif\n- uses: github/codeql-action/upload-sarif@v3\n  with:\n    sarif_file: results.sarif"
     };
     const tabs = document.querySelectorAll(".install-tab");
     const pre = document.getElementById("install-text");

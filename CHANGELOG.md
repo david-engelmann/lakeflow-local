@@ -4,6 +4,18 @@ All notable changes to `lakeflow-local` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2027-01-01
+
+### Added
+- **Policy engine & inline ignores (`lakeflow-bundle`):** `.lakeflow.toml` (`[rules]` `disable`, `severity_overrides`, `[expectations]` `require_fail_on_gold`, `gold_prefixes`, `gold_suffixes`, `pii_properties`), `--config <path>` flag on `validate`, and inline `-- lakeflow:ignore` / `# lakeflow:ignore` / `ignore-next-line` directives.
+- **SQL projection column contract (`LF107`):** extracts explicit non-wildcard `SELECT` output columns (standard SQL and Pipe Syntax) and warns when expectations reference unknown columns.
+- **Static Python loop expansion (`lakeflow-dag`):** expands module-level `for <var> in ["a", "b"]:` loops substituting `{var}` inside Python string literals (e.g., `f"bronze_{region}"`).
+- **Auto-CDC dry-run simulation (`lakeflow-exec`):** executes SCD Type 1 (`ROW_NUMBER()` deduplication) and SCD Type 2 (`__START_AT` / `__END_AT` via `LEAD()`) in DataFusion during `lakeflow-local test`.
+- **Target plan diffs (`plan --compare <target>`):** deterministic field-level diff across resolved variables, pipelines, and jobs (text and JSON).
+- **Stdio LSP server (`lakeflow-local lsp`):** zero-dependency JSON-RPC 2.0 / LSP 3.17 server providing live `publishDiagnostics` for SQL/Python/YAML and Markdown hover documentation for `LFxxx` rule IDs.
+- **Reusable GitHub Action (`action.yml`):** composite action installing release binaries (with source fallback) and emitting SARIF.
+- **Community & release polish:** `examples/broken-medallion/`, `examples/README.md`, `Dockerfile`, `rust-toolchain.toml`, `cargo-binstall` metadata, `dependabot.yml`, PR/issue templates, `CODE_OF_CONDUCT.md`, `ROADMAP.md`, GitHub Pages product site + interactive playground, and `crates-io` release gating.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

@@ -1,7 +1,7 @@
 //! Expectation syntax, tautology, contradiction, and gold/PII policy analyzer (`LF200`–`LF204`).
 
 use crate::model::{Dataset, ExpectationAction};
-use lakeflow_bundle::{Diagnostic, Severity};
+use lakeflow_bundle::{Diagnostic, ExpectationsPolicy, Severity};
 use regex::Regex;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
@@ -34,11 +34,24 @@ enum CmpOp {
     Lte,
 }
 
-/// Validates all expectations declared on `dataset` (`LF200`–`LF204`).
+/// Validates all expectations declared on `dataset` (`LF200`–`LF204`, `LF107`) using default policy.
 pub fn validate_dataset_expectations(dataset: &Dataset, diagnostics: &mut Vec<Diagnostic>) {
+    validate_dataset_expectations_with_policy(dataset, &ExpectationsPolicy::default(), diagnostics);
+}
+
+/// Validates all expectations declared on `dataset` (`LF200`–`LF204`, `LF107`) with `policy`.
+pub fn validate_dataset_expectations_with_policy(
+    dataset: &Dataset,
+    policy: &ExpectationsPolicy,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
     let mut seen_names = BTreeSet::new();
     let mut atoms: Vec<(String, AtomicConstraint)> = Vec::new();
     let mut has_fail_expectation = false;
+    let projected_set: Option<BTreeSet<&str>> = dataset
+        .projected_columns
+        .as_ref()
+        .map(|cols| cols.iter().map(String::as_str).collect());
 
     for exp in &dataset.expectations {
         let name = exp.name.trim();
@@ -115,6 +128,25 @@ pub fn validate_dataset_expectations(dataset: &Dataset, diagnostics: &mut Vec<Di
 
         for part in split_top_level_and(expr) {
             let atom = parse_atomic_constraint(part);
+            if let Some(ref cols) = projected_set
+                && let Some(referenced_col) = atom_column_name(&atom)
+            {
+                let leaf = referenced_col.rsplit('.').next().unwrap_or(referenced_col);
+                if !cols.contains(leaf) {
+                    diagnostics.push(
+                        Diagnostic::new(
+                            "LF107",
+                            Severity::Warning,
+                            format!(
+                                "Expectation '{name}' on dataset '{}' references column '{referenced_col}' absent from explicit SELECT projection",
+                                dataset.name
+                            ),
+                        )
+                        .with_location(exp.location.clone())
+                        .with_help("Add the column to the dataset's SELECT projection or update the expectation predicate."),
+                    );
+                }
+            }
             for (prev_name, prev_atom) in &atoms {
                 if contradicts(prev_atom, &atom) {
                     diagnostics.push(
@@ -136,7 +168,11 @@ pub fn validate_dataset_expectations(dataset: &Dataset, diagnostics: &mut Vec<Di
     }
 
     // Policy rule LF203: gold or PII-tagged datasets should have at least one expect_or_fail.
-    if !dataset.is_target_shell && is_gold_or_pii(dataset) && !has_fail_expectation {
+    if policy.require_fail_on_gold
+        && !dataset.is_target_shell
+        && is_gold_or_pii(dataset, policy)
+        && !has_fail_expectation
+    {
         diagnostics.push(
             Diagnostic::new(
                 "LF203",
@@ -152,11 +188,26 @@ pub fn validate_dataset_expectations(dataset: &Dataset, diagnostics: &mut Vec<Di
     }
 }
 
-fn is_gold_or_pii(dataset: &Dataset) -> bool {
+fn atom_column_name(atom: &AtomicConstraint) -> Option<&str> {
+    match atom {
+        AtomicConstraint::IsNull(c)
+        | AtomicConstraint::IsNotNull(c)
+        | AtomicConstraint::Eq(c, _)
+        | AtomicConstraint::Neq(c, _)
+        | AtomicConstraint::NumBound { col: c, .. } => Some(c.as_str()),
+        AtomicConstraint::Raw(_, _) => None,
+    }
+}
+
+fn is_gold_or_pii(dataset: &Dataset, policy: &ExpectationsPolicy) -> bool {
     let lower_name = dataset.normalized_name.to_ascii_lowercase();
-    if lower_name.starts_with("gold_")
-        || lower_name.ends_with("_gold")
-        || lower_name.contains(".gold_")
+    if policy.gold_prefixes.iter().any(|p| {
+        lower_name.starts_with(&p.to_ascii_lowercase())
+            || lower_name.contains(&format!(".{}", p.to_ascii_lowercase()))
+    }) || policy
+        .gold_suffixes
+        .iter()
+        .any(|s| lower_name.ends_with(&s.to_ascii_lowercase()))
     {
         return true;
     }
@@ -168,13 +219,14 @@ fn is_gold_or_pii(dataset: &Dataset) -> bool {
     if layer.as_deref() == Some("gold") {
         return true;
     }
-    let pii = dataset
-        .table_properties
-        .get("pii")
-        .or_else(|| dataset.table_properties.get("contains_pii"))
-        .map(|s| s.to_ascii_lowercase());
-    if matches!(pii.as_deref(), Some("true" | "yes" | "1")) {
-        return true;
+    for prop_key in &policy.pii_properties {
+        let lower_k = prop_key.to_ascii_lowercase();
+        if let Some(val) = dataset.table_properties.get(&lower_k) {
+            let v = val.to_ascii_lowercase();
+            if matches!(v.as_str(), "true" | "yes" | "1") {
+                return true;
+            }
+        }
     }
     dataset
         .table_properties
@@ -425,6 +477,7 @@ mod tests {
                 },
             ],
             table_properties: props,
+            projected_columns: None,
             is_target_shell: false,
         };
         let mut diags = Vec::new();
@@ -433,5 +486,48 @@ mod tests {
         assert!(ids.contains("LF202"), "expected LF202 in {ids:?}");
         assert!(ids.contains("LF203"), "expected LF203 in {ids:?}");
         assert!(ids.contains("LF204"), "expected LF204 in {ids:?}");
+    }
+
+    #[test]
+    fn flags_unknown_column_in_explicit_projection_and_respects_policy() {
+        let ds = Dataset {
+            name: "mart_orders".to_string(),
+            normalized_name: "mart_orders".to_string(),
+            kind: DatasetKind::MaterializedView,
+            source_lang: "sql".to_string(),
+            location: Location::new("mart.sql", 1, 1),
+            query_sql: None,
+            is_pipe_sql: false,
+            refs: Vec::new(),
+            expectations: vec![Expectation {
+                name: "valid_ghost".to_string(),
+                expression: "ghost_col > 0".to_string(),
+                action: ExpectationAction::Warn,
+                location: Location::new("mart.sql", 2, 1),
+            }],
+            table_properties: BTreeMap::new(),
+            projected_columns: Some(vec!["order_id".to_string(), "amount".to_string()]),
+            is_target_shell: false,
+        };
+
+        let policy = ExpectationsPolicy {
+            require_fail_on_gold: true,
+            gold_prefixes: vec!["mart_".to_string()],
+            gold_suffixes: vec![],
+            pii_properties: vec!["pii".to_string()],
+        };
+        let mut diags = Vec::new();
+        validate_dataset_expectations_with_policy(&ds, &policy, &mut diags);
+        let ids: BTreeSet<&str> = diags.iter().map(|d| d.rule_id.as_str()).collect();
+        assert!(ids.contains("LF107"), "expected LF107 in {ids:?}");
+        assert!(ids.contains("LF203"), "expected LF203 in {ids:?}");
+
+        let relaxed = ExpectationsPolicy {
+            require_fail_on_gold: false,
+            ..policy
+        };
+        let mut relaxed_diags = Vec::new();
+        validate_dataset_expectations_with_policy(&ds, &relaxed, &mut relaxed_diags);
+        assert!(!relaxed_diags.iter().any(|d| d.rule_id == "LF203"));
     }
 }

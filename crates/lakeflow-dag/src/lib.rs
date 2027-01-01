@@ -18,7 +18,10 @@ pub mod model;
 pub mod py_parser;
 pub mod sql_parser;
 
-pub use dag::{analyze_parsed_files, build_and_validate_dag};
+pub use dag::{
+    analyze_parsed_files, analyze_parsed_files_with_policy, build_and_validate_dag,
+    build_and_validate_dag_with_policy,
+};
 pub use model::{
     AnalysisResult, AutoCdcFlow, Dataset, DatasetKind, Expectation, ExpectationAction, ParsedFile,
     PipelineEdge, PipelineGraph, TableRef,
@@ -26,20 +29,33 @@ pub use model::{
 pub use py_parser::parse_python_pipeline;
 pub use sql_parser::parse_sql_pipeline;
 
-use lakeflow_bundle::{BundlePlan, Diagnostic, Location, Severity, normalize_path};
+use lakeflow_bundle::{
+    BundlePlan, Diagnostic, ExpectationsPolicy, InlineIgnores, Location, Severity, normalize_path,
+};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 /// Parses and validates all pipeline source files discovered from a [`BundlePlan`]
-/// or by scanning `root_dir` for `.sql` and `.py` files when no bundle libraries exist.
+/// or by scanning `root_dir` for `.sql` and `.py` files using default policy.
 pub fn analyze_workspace_pipelines(root_dir: &Path, plan: Option<&BundlePlan>) -> AnalysisResult {
+    analyze_workspace_pipelines_with_policy(root_dir, plan, &ExpectationsPolicy::default())
+}
+
+/// Parses and validates all pipeline source files with an explicit [`ExpectationsPolicy`],
+/// also collecting inline ignore directives from every scanned file.
+pub fn analyze_workspace_pipelines_with_policy(
+    root_dir: &Path,
+    plan: Option<&BundlePlan>,
+    policy: &ExpectationsPolicy,
+) -> AnalysisResult {
     let mut files = collect_pipeline_files(root_dir, plan);
     files.sort();
     files.dedup();
 
     let mut parse_diagnostics = Vec::new();
     let mut parsed_files = Vec::new();
+    let mut inline_ignores = InlineIgnores::default();
 
     for path in files {
         let rel = path
@@ -61,6 +77,8 @@ pub fn analyze_workspace_pipelines(root_dir: &Path, plan: Option<&BundlePlan>) -
                 continue;
             }
         };
+
+        inline_ignores.parse_file_ignores(&rel, &content);
 
         // Scan pipeline source files for hardcoded secrets too.
         for finding in lakeflow_bundle::scan_secrets_in_text(&content) {
@@ -94,8 +112,9 @@ pub fn analyze_workspace_pipelines(root_dir: &Path, plan: Option<&BundlePlan>) -
         parsed_files.push(parsed);
     }
 
-    let mut result = analyze_parsed_files(&parsed_files);
+    let mut result = analyze_parsed_files_with_policy(&parsed_files, policy);
     result.diagnostics.extend(parse_diagnostics);
+    result.inline_ignores = inline_ignores;
     lakeflow_bundle::sort_diagnostics(&mut result.diagnostics);
     result
 }

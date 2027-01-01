@@ -1514,12 +1514,306 @@ fn extract_yaml_error_pos(err: &str) -> (usize, usize) {
     (1, 1)
 }
 
+/// A single field-level difference between two resolved bundle targets.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldDiff {
+    pub field: String,
+    pub left: Value,
+    pub right: Value,
+}
+
+/// Resource-level difference summary between two resolved bundle targets.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResourceDiff {
+    pub key: String,
+    /// `"added"`, `"removed"`, or `"modified"`.
+    pub status: String,
+    pub changes: Vec<FieldDiff>,
+}
+
+/// Diffable comparison between two canonical [`BundlePlan`] targets (`plan --compare`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanDiff {
+    pub bundle_name: String,
+    pub left_target: String,
+    pub right_target: String,
+    pub variable_changes: Vec<FieldDiff>,
+    pub pipeline_changes: Vec<ResourceDiff>,
+    pub job_changes: Vec<ResourceDiff>,
+}
+
+/// Computes a deterministic field-level diff between two resolved bundle plans.
+pub fn diff_bundle_plans(left: &BundlePlan, right: &BundlePlan) -> PlanDiff {
+    let left_target = left
+        .target
+        .as_ref()
+        .map(|t| t.name.clone())
+        .unwrap_or_else(|| "default".to_string());
+    let right_target = right
+        .target
+        .as_ref()
+        .map(|t| t.name.clone())
+        .unwrap_or_else(|| "default".to_string());
+
+    let mut variable_changes = Vec::new();
+    let var_keys: BTreeSet<&str> = left
+        .variables
+        .keys()
+        .chain(right.variables.keys())
+        .map(String::as_str)
+        .collect();
+    for key in var_keys {
+        let lv = left.variables.get(key).cloned().unwrap_or(Value::Null);
+        let rv = right.variables.get(key).cloned().unwrap_or(Value::Null);
+        if lv != rv {
+            variable_changes.push(FieldDiff {
+                field: key.to_string(),
+                left: lv,
+                right: rv,
+            });
+        }
+    }
+
+    let left_pipes: BTreeMap<&str, &PipelineResource> =
+        left.pipelines.iter().map(|p| (p.key.as_str(), p)).collect();
+    let right_pipes: BTreeMap<&str, &PipelineResource> = right
+        .pipelines
+        .iter()
+        .map(|p| (p.key.as_str(), p))
+        .collect();
+    let pipe_keys: BTreeSet<&str> = left_pipes
+        .keys()
+        .chain(right_pipes.keys())
+        .copied()
+        .collect();
+    let mut pipeline_changes = Vec::new();
+    for key in pipe_keys {
+        match (left_pipes.get(key), right_pipes.get(key)) {
+            (Some(lp), Some(rp)) => {
+                let mut changes = Vec::new();
+                push_diff(
+                    &mut changes,
+                    "name",
+                    serde_json::json!(lp.name),
+                    serde_json::json!(rp.name),
+                );
+                push_diff(
+                    &mut changes,
+                    "catalog",
+                    serde_json::json!(lp.catalog),
+                    serde_json::json!(rp.catalog),
+                );
+                push_diff(
+                    &mut changes,
+                    "target_schema",
+                    serde_json::json!(lp.target_schema),
+                    serde_json::json!(rp.target_schema),
+                );
+                push_diff(
+                    &mut changes,
+                    "channel",
+                    serde_json::json!(lp.channel),
+                    serde_json::json!(rp.channel),
+                );
+                push_diff(
+                    &mut changes,
+                    "edition",
+                    serde_json::json!(lp.edition),
+                    serde_json::json!(rp.edition),
+                );
+                push_diff(
+                    &mut changes,
+                    "development",
+                    serde_json::json!(lp.development),
+                    serde_json::json!(rp.development),
+                );
+                push_diff(
+                    &mut changes,
+                    "continuous",
+                    serde_json::json!(lp.continuous),
+                    serde_json::json!(rp.continuous),
+                );
+                push_diff(
+                    &mut changes,
+                    "serverless",
+                    serde_json::json!(lp.serverless),
+                    serde_json::json!(rp.serverless),
+                );
+                push_diff(
+                    &mut changes,
+                    "libraries_count",
+                    serde_json::json!(lp.libraries.len()),
+                    serde_json::json!(rp.libraries.len()),
+                );
+                if !changes.is_empty() {
+                    pipeline_changes.push(ResourceDiff {
+                        key: key.to_string(),
+                        status: "modified".to_string(),
+                        changes,
+                    });
+                }
+            }
+            (Some(_), None) => pipeline_changes.push(ResourceDiff {
+                key: key.to_string(),
+                status: "removed".to_string(),
+                changes: Vec::new(),
+            }),
+            (None, Some(_)) => pipeline_changes.push(ResourceDiff {
+                key: key.to_string(),
+                status: "added".to_string(),
+                changes: Vec::new(),
+            }),
+            (None, None) => {}
+        }
+    }
+
+    let left_jobs: BTreeMap<&str, &JobResource> =
+        left.jobs.iter().map(|j| (j.key.as_str(), j)).collect();
+    let right_jobs: BTreeMap<&str, &JobResource> =
+        right.jobs.iter().map(|j| (j.key.as_str(), j)).collect();
+    let job_keys: BTreeSet<&str> = left_jobs.keys().chain(right_jobs.keys()).copied().collect();
+    let mut job_changes = Vec::new();
+    for key in job_keys {
+        match (left_jobs.get(key), right_jobs.get(key)) {
+            (Some(lj), Some(rj)) => {
+                let mut changes = Vec::new();
+                push_diff(
+                    &mut changes,
+                    "name",
+                    serde_json::json!(lj.name),
+                    serde_json::json!(rj.name),
+                );
+                push_diff(
+                    &mut changes,
+                    "schedule_cron",
+                    serde_json::json!(lj.schedule_cron),
+                    serde_json::json!(rj.schedule_cron),
+                );
+                push_diff(
+                    &mut changes,
+                    "timezone_id",
+                    serde_json::json!(lj.timezone_id),
+                    serde_json::json!(rj.timezone_id),
+                );
+                push_diff(
+                    &mut changes,
+                    "tasks_count",
+                    serde_json::json!(lj.tasks.len()),
+                    serde_json::json!(rj.tasks.len()),
+                );
+                if !changes.is_empty() {
+                    job_changes.push(ResourceDiff {
+                        key: key.to_string(),
+                        status: "modified".to_string(),
+                        changes,
+                    });
+                }
+            }
+            (Some(_), None) => job_changes.push(ResourceDiff {
+                key: key.to_string(),
+                status: "removed".to_string(),
+                changes: Vec::new(),
+            }),
+            (None, Some(_)) => job_changes.push(ResourceDiff {
+                key: key.to_string(),
+                status: "added".to_string(),
+                changes: Vec::new(),
+            }),
+            (None, None) => {}
+        }
+    }
+
+    PlanDiff {
+        bundle_name: left.bundle_name.clone(),
+        left_target,
+        right_target,
+        variable_changes,
+        pipeline_changes,
+        job_changes,
+    }
+}
+
+fn push_diff(changes: &mut Vec<FieldDiff>, field: &str, left: Value, right: Value) {
+    if left != right {
+        changes.push(FieldDiff {
+            field: field.to_string(),
+            left,
+            right,
+        });
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
     use proptest::prelude::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn diffs_bundle_plans_across_targets() {
+        let mut left_vars = BTreeMap::new();
+        left_vars.insert(
+            "schema".to_string(),
+            Value::String("orders_dev".to_string()),
+        );
+        let mut right_vars = BTreeMap::new();
+        right_vars.insert(
+            "schema".to_string(),
+            Value::String("orders_prod".to_string()),
+        );
+
+        let left = BundlePlan {
+            bundle_name: "demo".to_string(),
+            target: Some(ResolvedTarget {
+                name: "dev".to_string(),
+                mode: Some("development".to_string()),
+                workspace_host: None,
+                is_default: true,
+            }),
+            included_files: vec![],
+            variables: left_vars,
+            pipelines: vec![PipelineResource {
+                key: "orders".to_string(),
+                name: "[dev] orders".to_string(),
+                catalog: Some("main".to_string()),
+                target_schema: Some("orders_dev".to_string()),
+                channel: None,
+                edition: None,
+                development: true,
+                continuous: false,
+                serverless: false,
+                libraries: vec![],
+            }],
+            jobs: vec![],
+            other_resources: BTreeMap::new(),
+        };
+        let mut right = left.clone();
+        right.target = Some(ResolvedTarget {
+            name: "prod".to_string(),
+            mode: Some("production".to_string()),
+            workspace_host: None,
+            is_default: false,
+        });
+        right.variables = right_vars;
+        right.pipelines[0].name = "[prod] orders".to_string();
+        right.pipelines[0].target_schema = Some("orders_prod".to_string());
+        right.pipelines[0].development = false;
+
+        let diff = diff_bundle_plans(&left, &right);
+        assert_eq!(diff.left_target, "dev");
+        assert_eq!(diff.right_target, "prod");
+        assert_eq!(diff.variable_changes.len(), 1);
+        assert_eq!(diff.variable_changes[0].field, "schema");
+        assert_eq!(diff.pipeline_changes.len(), 1);
+        assert_eq!(diff.pipeline_changes[0].status, "modified");
+        assert!(
+            diff.pipeline_changes[0]
+                .changes
+                .iter()
+                .any(|c| c.field == "development")
+        );
+    }
 
     #[test]
     fn loads_valid_bundle_with_include_and_interpolation() {

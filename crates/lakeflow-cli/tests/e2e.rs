@@ -276,3 +276,189 @@ STORED AS SCD TYPE 3;
         assert!(!txt.contains(&fake_token), "{fmt} leaked secret!");
     }
 }
+
+#[test]
+fn policy_toml_and_inline_ignores_control_exit_codes() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+
+    std::fs::write(
+        root.join("databricks.yml"),
+        r#"
+bundle:
+  name: policy_demo
+targets:
+  dev:
+    mode: development
+    default: true
+resources:
+  pipelines:
+    p:
+      name: p
+      schema: dev
+      libraries:
+        - file:
+            path: src/pipe.sql
+"#,
+    )
+    .unwrap();
+
+    std::fs::write(
+        root.join("src/pipe.sql"),
+        r#"
+-- lakeflow:ignore-next-line LF102
+CREATE OR REFRESH TEMPORARY VIEW ignored_view AS
+SELECT * FROM LIVE.nonexistent_src;
+
+CREATE OR REFRESH MATERIALIZED VIEW gold_summary AS
+SELECT 1 AS id;
+"#,
+    )
+    .unwrap();
+
+    // Policy disables LF104 (orphan view) and promotes LF203 (gold missing fail) to error.
+    std::fs::write(
+        root.join(".lakeflow.toml"),
+        r#"
+[rules]
+disable = ["LF104"]
+
+[rules.severity_overrides]
+LF203 = "error"
+"#,
+    )
+    .unwrap();
+
+    let out = Command::new(bin_path())
+        .args([
+            "validate",
+            "--path",
+            root.to_str().unwrap(),
+            "--format",
+            "json",
+            "--fail-on",
+            "error",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let diags = report["diagnostics"].as_array().unwrap();
+    assert!(
+        !diags.iter().any(|d| d["rule_id"] == "LF104"),
+        "LF104 should be disabled by .lakeflow.toml: {diags:?}"
+    );
+    assert!(
+        diags
+            .iter()
+            .any(|d| d["rule_id"] == "LF203" && d["severity"] == "error"),
+        "LF203 should be promoted to error: {diags:?}"
+    );
+}
+
+#[test]
+fn plan_compare_and_auto_cdc_scd2_dry_run_on_example() {
+    let example =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/valid-medallion");
+
+    let diff_out = Command::new(bin_path())
+        .args([
+            "plan",
+            "--path",
+            example.to_str().unwrap(),
+            "--target",
+            "dev",
+            "--compare",
+            "prod",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(diff_out.status.code(), Some(0));
+    let diff: Value = serde_json::from_slice(&diff_out.stdout).unwrap();
+    assert_eq!(diff["left_target"], "dev");
+    assert_eq!(diff["right_target"], "prod");
+    assert!(!diff["variable_changes"].as_array().unwrap().is_empty());
+    assert!(!diff["pipeline_changes"].as_array().unwrap().is_empty());
+
+    let test_out = Command::new(bin_path())
+        .args([
+            "test",
+            "--path",
+            example.to_str().unwrap(),
+            "--fixtures",
+            "fixtures",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(test_out.status.code(), Some(0));
+    let dry_run: Value = serde_json::from_slice(&test_out.stdout).unwrap();
+    let dim = dry_run["datasets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["dataset"] == "dim_customers")
+        .unwrap();
+    assert_eq!(dim["source"], "auto_cdc_scd2");
+}
+
+#[test]
+fn lsp_stdio_publishes_diagnostics_and_exits_cleanly() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = Command::new(bin_path())
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let mut stdin = child.stdin.take().unwrap();
+    let send = |w: &mut std::process::ChildStdin, val: Value| {
+        let body = serde_json::to_vec(&val).unwrap();
+        write!(w, "Content-Length: {}\r\n\r\n", body.len()).unwrap();
+        w.write_all(&body).unwrap();
+        w.flush().unwrap();
+    };
+
+    send(
+        &mut stdin,
+        serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+    );
+    send(
+        &mut stdin,
+        serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+                "textDocument": {
+                    "uri": "file:///tmp/broken.sql",
+                    "languageId": "sql",
+                    "version": 1,
+                    "text": "CREATE OR REFRESH MATERIALIZED VIEW a AS SELECT * FROM LIVE.b;\nCREATE OR REFRESH MATERIALIZED VIEW b AS FROM LIVE.a |> RENAME x AS y;"
+                }
+            }
+        }),
+    );
+    send(
+        &mut stdin,
+        serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "shutdown", "params": null}),
+    );
+    send(
+        &mut stdin,
+        serde_json::json!({"jsonrpc": "2.0", "method": "exit"}),
+    );
+    drop(stdin);
+
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("publishDiagnostics"), "stdout: {stdout}");
+    assert!(stdout.contains("LF101"), "expected LF101 in {stdout}");
+    assert!(stdout.contains("LF401"), "expected LF401 in {stdout}");
+}

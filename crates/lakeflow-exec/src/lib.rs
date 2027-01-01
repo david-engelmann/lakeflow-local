@@ -6,7 +6,7 @@ use datafusion::datasource::MemTable;
 use datafusion::prelude::{CsvReadOptions, JsonReadOptions, ParquetReadOptions, SessionContext};
 use lakeflow_bundle::{Diagnostic, Severity, normalize_path, sort_diagnostics};
 use lakeflow_dag::sql_parser::normalize_for_sql_check;
-use lakeflow_dag::{AnalysisResult, Dataset, ExpectationAction};
+use lakeflow_dag::{AnalysisResult, AutoCdcFlow, Dataset, ExpectationAction};
 use pipesql_core::{CompileOptions, Dialect, PipeDialect};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -98,6 +98,13 @@ pub async fn run_dry_run(
         }
     }
 
+    let mut cdc_by_target: BTreeMap<String, &AutoCdcFlow> = BTreeMap::new();
+    for flow in &analysis.auto_cdc_flows {
+        cdc_by_target
+            .entry(flow.normalized_target.clone())
+            .or_insert(flow);
+    }
+
     let mut diagnostics = Vec::new();
     let mut dataset_reports = Vec::new();
 
@@ -108,9 +115,110 @@ pub async fn run_dry_run(
 
         let mut source_label = String::new();
         let mut current_batches = None;
+        let mut explicit_input_rows: Option<u64> = None;
+
+        // Simulate Auto-CDC SCD Type 1 / SCD Type 2 in DataFusion when source fixture is registered.
+        if let Some(flow) = cdc_by_target.get(norm_name).copied()
+            && let Some(ref src_norm) = flow.normalized_source
+            && available_tables.contains(src_norm)
+            && !flow.keys.is_empty()
+            && let Some(ref seq_col) = flow.sequence_by
+            && let Ok(src_provider) = ctx.table_provider(src_norm.as_str()).await
+        {
+            let cols: Vec<String> = src_provider
+                .schema()
+                .fields()
+                .iter()
+                .map(|f| f.name().clone())
+                .filter(|name| name != "__lf_rn")
+                .collect();
+
+            if !cols.is_empty() {
+                let col_list = cols
+                    .iter()
+                    .map(|c| quote_ident(c))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let key_list = flow
+                    .keys
+                    .iter()
+                    .map(|k| quote_ident(k.trim()))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let seq_ident = quote_ident(seq_col.trim());
+                let src_ident = quote_ident(src_norm);
+
+                let scd_type = flow
+                    .stored_as_scd_type
+                    .as_deref()
+                    .map(|s| s.trim().trim_matches(|c| c == '"' || c == '\''))
+                    .unwrap_or("1");
+                let (cdc_sql, label) = if scd_type == "2" {
+                    (
+                        format!(
+                            "SELECT {col_list}, {seq_ident} AS \"__START_AT\", \
+                             LEAD({seq_ident}) OVER (PARTITION BY {key_list} ORDER BY {seq_ident} ASC) AS \"__END_AT\" \
+                             FROM {src_ident}"
+                        ),
+                        "auto_cdc_scd2".to_string(),
+                    )
+                } else {
+                    (
+                        format!(
+                            "SELECT {col_list} FROM (\
+                                SELECT {col_list}, \
+                                ROW_NUMBER() OVER (PARTITION BY {key_list} ORDER BY {seq_ident} DESC) AS __lf_rn \
+                                FROM {src_ident}\
+                             ) AS __lf_cdc WHERE __lf_rn = 1"
+                        ),
+                        "auto_cdc_scd1".to_string(),
+                    )
+                };
+
+                if let Ok(src_df) = ctx.sql(&format!("SELECT * FROM {src_ident}")).await
+                    && let Ok(src_batches) = src_df.collect().await
+                {
+                    explicit_input_rows = Some(count_rows(&src_batches));
+                }
+
+                match ctx.sql(&cdc_sql).await {
+                    Ok(df) => match df.collect().await {
+                        Ok(batches) => {
+                            source_label = label;
+                            current_batches = Some(batches);
+                        }
+                        Err(err) => {
+                            diagnostics.push(
+                                Diagnostic::new(
+                                    "LF213",
+                                    Severity::Error,
+                                    format!(
+                                        "Auto-CDC dry-run execution failed for '{}': {err}",
+                                        ds.name
+                                    ),
+                                )
+                                .with_location(flow.location.clone()),
+                            );
+                        }
+                    },
+                    Err(err) => {
+                        diagnostics.push(
+                            Diagnostic::new(
+                                "LF213",
+                                Severity::Error,
+                                format!("Auto-CDC dry-run plan failed for '{}': {err}", ds.name),
+                            )
+                            .with_location(flow.location.clone()),
+                        );
+                    }
+                }
+            }
+        }
 
         // Prefer executing SQL query when all referenced tables are registered.
-        if let Some(ref raw_sql) = ds.query_sql {
+        if current_batches.is_none()
+            && let Some(ref raw_sql) = ds.query_sql
+        {
             let compiled_sql = if ds.is_pipe_sql {
                 let normalized = normalize_for_sql_check(raw_sql);
                 match pipesql_core::compile(
@@ -213,7 +321,7 @@ pub async fn run_dry_run(
             continue;
         };
 
-        let input_rows = count_rows(&batches);
+        let input_rows = explicit_input_rows.unwrap_or_else(|| count_rows(&batches));
         let schema = batches
             .first()
             .map(|b| b.schema())
@@ -613,6 +721,77 @@ SELECT customer_id, score FROM raw_customers;
         assert!(
             !ids.contains("LF210"),
             "did not expect LF210 fail error in {ids:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn simulates_auto_cdc_scd1_and_scd2_in_datafusion() {
+        let tmp = TempDir::new().unwrap();
+        let fixtures = tmp.path().join("fixtures");
+        std::fs::create_dir_all(&fixtures).unwrap();
+
+        std::fs::write(
+            fixtures.join("raw_events.csv"),
+            "user_id,tier,updated_at\n1,free,2026-01-01\n1,pro,2026-01-10\n2,free,2026-01-05\n",
+        )
+        .unwrap();
+
+        let sql = r#"
+CREATE OR REFRESH STREAMING TABLE bronze_users AS
+SELECT user_id, tier, updated_at FROM raw_events;
+
+CREATE OR REFRESH STREAMING TABLE dim_users_scd1;
+APPLY CHANGES INTO LIVE.dim_users_scd1
+FROM STREAM(LIVE.bronze_users)
+KEYS (user_id)
+SEQUENCE BY updated_at
+STORED AS SCD TYPE 1;
+
+CREATE OR REFRESH STREAMING TABLE dim_users_scd2;
+APPLY CHANGES INTO LIVE.dim_users_scd2
+FROM STREAM(LIVE.bronze_users)
+KEYS (user_id)
+SEQUENCE BY updated_at
+STORED AS SCD TYPE 2;
+
+CREATE OR REFRESH MATERIALIZED VIEW gold_active_users (
+  CONSTRAINT valid_user EXPECT (user_id IS NOT NULL) ON VIOLATION FAIL UPDATE
+) AS
+SELECT user_id, tier FROM LIVE.dim_users_scd2 WHERE "__END_AT" IS NULL;
+"#;
+        let parsed = parse_sql_pipeline("cdc.sql", sql);
+        let analysis = analyze_parsed_files(&[parsed]);
+        let report = run_dry_run(&analysis, &fixtures).await.unwrap();
+
+        let scd1 = report
+            .datasets
+            .iter()
+            .find(|d| d.dataset == "dim_users_scd1")
+            .unwrap();
+        assert_eq!(scd1.source, "auto_cdc_scd1");
+        assert_eq!(scd1.input_rows, 3);
+        assert_eq!(scd1.output_rows, 2);
+
+        let scd2 = report
+            .datasets
+            .iter()
+            .find(|d| d.dataset == "dim_users_scd2")
+            .unwrap();
+        assert_eq!(scd2.source, "auto_cdc_scd2");
+        assert_eq!(scd2.input_rows, 3);
+        assert_eq!(scd2.output_rows, 3);
+
+        let gold = report
+            .datasets
+            .iter()
+            .find(|d| d.dataset == "gold_active_users")
+            .unwrap();
+        assert_eq!(gold.output_rows, 2);
+        assert_eq!(gold.expectations[0].failed_rows, 0);
+        assert!(
+            report.diagnostics.is_empty(),
+            "diags: {:?}",
+            report.diagnostics
         );
     }
 }

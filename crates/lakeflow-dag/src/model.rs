@@ -1,6 +1,6 @@
 //! Typed intermediate representation for Lakeflow / DLT pipelines and DAGs.
 
-use lakeflow_bundle::{Diagnostic, Location};
+use lakeflow_bundle::{Diagnostic, InlineIgnores, Location};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -98,6 +98,9 @@ pub struct Dataset {
     pub refs: Vec<TableRef>,
     pub expectations: Vec<Expectation>,
     pub table_properties: BTreeMap<String, String>,
+    /// Explicit output column names extracted from `SELECT` (lowercased), when non-wildcard.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projected_columns: Option<Vec<String>>,
     /// `true` when declared only as a target shell (e.g. `create_streaming_table(...)` without query).
     pub is_target_shell: bool,
 }
@@ -170,6 +173,7 @@ pub struct AnalysisResult {
     pub auto_cdc_flows: Vec<AutoCdcFlow>,
     pub graph: PipelineGraph,
     pub diagnostics: Vec<Diagnostic>,
+    pub inline_ignores: InlineIgnores,
 }
 
 /// Normalizes a table/view identifier for case-insensitive matching inside a pipeline.

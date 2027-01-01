@@ -1,0 +1,84 @@
+name: "lakeflow-local"
+description: "Offline Databricks Asset Bundles & Lakeflow / DLT DAG, expectation, and Auto-CDC validator emitting SARIF 2.1.0"
+author: "David Engelmann"
+branding:
+  icon: "check-circle"
+  color: "orange"
+
+inputs:
+  path:
+    description: "Path to the bundle directory or databricks.yml file"
+    required: false
+    default: "."
+  target:
+    description: "Optional Asset Bundle target (e.g. dev, prod)"
+    required: false
+    default: ""
+  format:
+    description: "Output format (text, json, sarif, markdown)"
+    required: false
+    default: "sarif"
+  fail-on:
+    description: "Exit with code 3 when diagnostics reach this severity (warning, error)"
+    required: false
+    default: "error"
+  config:
+    description: "Optional path to .lakeflow.toml policy configuration file"
+    required: false
+    default: ""
+  sarif-file:
+    description: "Output file path when format is sarif"
+    required: false
+    default: "lakeflow-results.sarif"
+  version:
+    description: "Release tag to download (e.g. v0.2.0)"
+    required: false
+    default: "v0.2.0"
+
+outputs:
+  sarif-file:
+    description: "Path to the generated SARIF file (when format is sarif)"
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install lakeflow-local
+      shell: bash
+      env:
+        LF_VERSION: ${{ inputs.version }}
+      run: |
+        mkdir -p "${RUNNER_TEMP}/lakeflow-bin"
+        URL="https://github.com/david-engelmann/lakeflow-local/releases/download/${LF_VERSION}/lakeflow-local-${LF_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+        if curl -fsSL "${URL}" -o "${RUNNER_TEMP}/lakeflow.tar.gz"; then
+          tar -xzf "${RUNNER_TEMP}/lakeflow.tar.gz" -C "${RUNNER_TEMP}/lakeflow-bin"
+          chmod +x "${RUNNER_TEMP}/lakeflow-bin/lakeflow-local"
+        else
+          echo "Pre-built release binary not found for ${LF_VERSION}; building from source via cargo install."
+          cargo install --git https://github.com/david-engelmann/lakeflow-local --tag "${LF_VERSION}" lakeflow-cli --root "${RUNNER_TEMP}/lakeflow-root"
+          cp "${RUNNER_TEMP}/lakeflow-root/bin/lakeflow-local" "${RUNNER_TEMP}/lakeflow-bin/lakeflow-local"
+        fi
+        echo "${RUNNER_TEMP}/lakeflow-bin" >> "${GITHUB_PATH}"
+
+    - name: Run lakeflow-local validate
+      shell: bash
+      env:
+        LF_PATH: ${{ inputs.path }}
+        LF_TARGET: ${{ inputs.target }}
+        LF_FORMAT: ${{ inputs.format }}
+        LF_FAIL_ON: ${{ inputs.fail-on }}
+        LF_CONFIG: ${{ inputs.config }}
+        LF_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        ARGS=(validate --path "${LF_PATH}" --format "${LF_FORMAT}" --fail-on "${LF_FAIL_ON}")
+        if [ -n "${LF_TARGET}" ]; then
+          ARGS+=(--target "${LF_TARGET}")
+        fi
+        if [ -n "${LF_CONFIG}" ]; then
+          ARGS+=(--config "${LF_CONFIG}")
+        fi
+        if [ "${LF_FORMAT}" = "sarif" ]; then
+          lakeflow-local "${ARGS[@]}" > "${LF_SARIF_FILE}"
+        else
+          lakeflow-local "${ARGS[@]}"
+        fi

@@ -113,6 +113,16 @@ pub fn parse_python_pipeline(file: &str, source: &str) -> ParsedFile {
     let mut aliases: BTreeSet<String> = ["dlt", "dp"].into_iter().map(str::to_string).collect();
     collect_import_aliases(&tokens, &mut aliases);
 
+    parse_python_tokens(file, &aliases, &tokens, &mut parsed);
+    parsed
+}
+
+fn parse_python_tokens(
+    file: &str,
+    aliases: &BTreeSet<String>,
+    tokens: &[PyToken],
+    parsed: &mut ParsedFile,
+) {
     let mut i = 0;
     let mut pending_decorators: Vec<Decorator> = Vec::new();
 
@@ -122,9 +132,37 @@ pub fn parse_python_pipeline(file: &str, source: &str) -> ParsedFile {
             continue;
         }
 
+        // Static module-level loop expansion: `for <var> in ["a", "b"]:`
+        if tokens[i].ident() == Some("for")
+            && let Some((loop_var, values, after_header)) = parse_static_for_header(tokens, i)
+        {
+            let loop_indent = tokens[i].col;
+            let body_start = after_header;
+            let mut body_end = body_start;
+            while body_end < tokens.len() {
+                if tokens[body_end].kind == PyTokKind::Newline {
+                    body_end += 1;
+                    continue;
+                }
+                if tokens[body_end].col <= loop_indent {
+                    break;
+                }
+                while body_end < tokens.len() && tokens[body_end].kind != PyTokKind::Newline {
+                    body_end += 1;
+                }
+            }
+            let body_slice = &tokens[body_start..body_end];
+            for item in values {
+                let expanded = substitute_loop_var(body_slice, &loop_var, &item);
+                parse_python_tokens(file, aliases, &expanded, parsed);
+            }
+            i = body_end;
+            continue;
+        }
+
         // Decorator line `@<mod>.<fn>(...)`
         if tokens[i].is_punct('@') {
-            if let Some((dec, next_i)) = parse_decorator(&tokens, i) {
+            if let Some((dec, next_i)) = parse_decorator(tokens, i) {
                 pending_decorators.push(dec);
                 i = next_i;
                 continue;
@@ -171,12 +209,12 @@ pub fn parse_python_pipeline(file: &str, source: &str) -> ParsedFile {
 
             handle_decorated_function(
                 file,
-                &aliases,
+                aliases,
                 &decorators,
                 &fn_name,
                 Location::new(file, def_line, def_col),
                 &tokens[body_start..body_end],
-                &mut parsed,
+                parsed,
             );
             i = body_end;
             continue;
@@ -196,16 +234,79 @@ pub fn parse_python_pipeline(file: &str, source: &str) -> ParsedFile {
             && tokens.get(i + 3).is_some_and(|t| t.is_punct('('))
         {
             let call_loc = Location::new(file, tokens[i].line, tokens[i].col);
-            let (args, next_i) = parse_call_args(&tokens, i + 3);
-            handle_module_call(file, func_name, &args, call_loc, &mut parsed);
+            let (args, next_i) = parse_call_args(tokens, i + 3);
+            handle_module_call(file, func_name, &args, call_loc, parsed);
             i = next_i;
             continue;
         }
 
         i += 1;
     }
+}
 
-    parsed
+fn parse_static_for_header(
+    tokens: &[PyToken],
+    start: usize,
+) -> Option<(String, Vec<String>, usize)> {
+    let var_name = tokens.get(start + 1)?.ident()?.to_string();
+    if tokens.get(start + 2)?.ident()? != "in" {
+        return None;
+    }
+    if !tokens.get(start + 3)?.is_punct('[') {
+        return None;
+    }
+    let mut i = start + 4;
+    let mut values = Vec::new();
+    while i < tokens.len() {
+        while i < tokens.len() && tokens[i].kind == PyTokKind::Newline {
+            i += 1;
+        }
+        if tokens.get(i).is_some_and(|t| t.is_punct(']')) {
+            i += 1;
+            break;
+        }
+        let lit = tokens.get(i)?.string_val()?.to_string();
+        values.push(lit);
+        i += 1;
+        while i < tokens.len() && tokens[i].kind == PyTokKind::Newline {
+            i += 1;
+        }
+        if tokens.get(i).is_some_and(|t| t.is_punct(',')) {
+            i += 1;
+        } else if !tokens.get(i).is_some_and(|t| t.is_punct(']')) {
+            return None;
+        }
+    }
+    if !tokens.get(i).is_some_and(|t| t.is_punct(':')) || values.is_empty() {
+        return None;
+    }
+    i += 1;
+    while i < tokens.len() && tokens[i].kind != PyTokKind::Newline {
+        i += 1;
+    }
+    if i < tokens.len() {
+        i += 1;
+    }
+    Some((var_name, values, i))
+}
+
+fn substitute_loop_var(tokens: &[PyToken], var_name: &str, value: &str) -> Vec<PyToken> {
+    let needle = format!("{{{var_name}}}");
+    tokens
+        .iter()
+        .map(|tok| match &tok.kind {
+            PyTokKind::StringLit(s) if s.contains(&needle) => {
+                let replaced = s.replace(&needle, value);
+                PyToken {
+                    kind: PyTokKind::StringLit(replaced.clone()),
+                    raw: replaced,
+                    line: tok.line,
+                    col: tok.col,
+                }
+            }
+            _ => tok.clone(),
+        })
+        .collect()
 }
 
 fn collect_import_aliases(tokens: &[PyToken], aliases: &mut BTreeSet<String>) {
@@ -342,6 +443,7 @@ fn handle_decorated_function(
         refs,
         expectations,
         table_properties,
+        projected_columns: None,
         is_target_shell: false,
     });
 }
@@ -397,6 +499,7 @@ fn handle_module_call(
                     refs: Vec::new(),
                     expectations: Vec::new(),
                     table_properties: props,
+                    projected_columns: None,
                     is_target_shell: true,
                 });
             }
@@ -1095,6 +1198,35 @@ dp.create_auto_cdc_flow(
         assert_eq!(
             parsed.auto_cdc_flows[0].stored_as_scd_type.as_deref(),
             Some("2")
+        );
+    }
+
+    #[test]
+    fn expands_static_for_loop_over_regions() {
+        let py = r#"
+from pyspark import pipelines as dp
+
+for region in ["us", "eu"]:
+    @dp.table(name=f"bronze_{region}")
+    def load_region():
+        return spark.readStream.table(f"catalog.raw.orders_{region}")
+"#;
+        let parsed = parse_python_pipeline("regions.py", py);
+        assert!(
+            parsed.diagnostics.is_empty(),
+            "diags: {:?}",
+            parsed.diagnostics
+        );
+        assert_eq!(parsed.datasets.len(), 2);
+        assert_eq!(parsed.datasets[0].normalized_name, "bronze_us");
+        assert_eq!(
+            parsed.datasets[0].refs[0].normalized_name,
+            "catalog.raw.orders_us"
+        );
+        assert_eq!(parsed.datasets[1].normalized_name, "bronze_eu");
+        assert_eq!(
+            parsed.datasets[1].refs[0].normalized_name,
+            "catalog.raw.orders_eu"
         );
     }
 

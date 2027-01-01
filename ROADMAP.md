@@ -18,20 +18,24 @@ This roadmap tracks how `lakeflow-local` evolves from core offline Databricks As
 
 ---
 
-## `v0.2.0` — Policy Config, PySpark Subset & Distribution
+## `v0.2.0` — Policy Config, Auto-CDC Dry-Run, LSP & GitHub Action (Shipped)
 
-- [ ] Configurable `.lakeflow.toml` policy file (toggle rules, promote warnings to errors, custom PII/gold naming patterns, inline ignore comments)
-- [ ] Extended Python AST analysis for common PySpark DataFrame column checks and dynamic `dlt.table` loops
-- [ ] Auto-CDC dry-run simulation (SCD Type 1 & Type 2 deduplication/history rows inside DataFusion)
-- [ ] Pre-built Homebrew formula (`brew install lakeflow-local`) and `cargo-binstall` GitHub Releases
+- [x] Configurable `.lakeflow.toml` policy file (toggle rules, promote warnings to errors, custom PII/gold naming patterns, inline ignore comments)
+- [x] Static Python loop expansion (`for <var> in ["a", "b"]:`) for dynamic `dlt.table` / `@dp.table` definitions
+- [x] Auto-CDC dry-run simulation (SCD Type 1 & Type 2 deduplication/history rows inside DataFusion)
+- [x] Explicit SQL projection column contract check (`LF107`) for expectation predicates
+- [x] Diff-aware `plan --compare <target>` output (text & canonical JSON)
+- [x] Lightweight stdio Language Server Protocol (LSP) mode (`lakeflow-local lsp`) with live diagnostics & rule hover docs
+- [x] Reusable composite GitHub Action (`action.yml`)
+- [x] Pre-built `x86_64-unknown-linux-gnu` + advisory macOS release binaries & `cargo-binstall` metadata
 
 ---
 
-## `v0.3.0` — Schema Contracts & Editor Integration
+## `v0.3.0` — Full Schema Inference & Multi-Target CI
 
-- [ ] Unity Catalog table schema contract validation across upstream -> downstream SQL projections and expectation columns
-- [ ] Language Server Protocol (LSP) mode (`lakeflow-local lsp`) for real-time VS Code diagnostics, hover rule docs, and DAG preview
-- [ ] Diff-aware `plan --compare` output showing resource additions, removals, and variable changes between targets (`dev` vs `prod`)
+- [ ] Transitive Unity Catalog table schema inference across upstream -> downstream SQL projections
+- [ ] Homebrew tap formula (`brew install lakeflow-local`) and crates.io Trusted Publishing activation
+- [ ] VS Code extension wrapper around `lakeflow-local lsp` with inline DAG preview
 
 ---
 

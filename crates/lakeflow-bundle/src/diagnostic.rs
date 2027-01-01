@@ -289,6 +289,13 @@ pub const RULE_CATALOG: &[RuleMeta] = &[
         default_severity: Severity::Warning,
     },
     RuleMeta {
+        id: "LF107",
+        name: "ExpectationUnknownColumn",
+        short_description: "Expectation references column absent from explicit SELECT projection",
+        full_description: "An expectation predicate references a column name that is not present in the dataset's explicit SELECT column list.",
+        default_severity: Severity::Warning,
+    },
+    RuleMeta {
         id: "LF200",
         name: "ExpectationSyntaxError",
         short_description: "Invalid expectation constraint syntax",

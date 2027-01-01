@@ -555,6 +555,9 @@ fn parse_create_stmt(file: &str, stmt_text: &str, tokens: &[SqlToken], parsed: &
         }
     }
 
+    let projected_columns = query_sql
+        .as_deref()
+        .and_then(|q| extract_projected_columns(q, is_pipe_sql));
     let is_target_shell = query_sql.is_none();
     parsed.datasets.push(Dataset {
         name: raw_name,
@@ -567,6 +570,7 @@ fn parse_create_stmt(file: &str, stmt_text: &str, tokens: &[SqlToken], parsed: &
         refs,
         expectations,
         table_properties,
+        projected_columns,
         is_target_shell,
     });
 }
@@ -627,6 +631,7 @@ fn parse_create_flow(
             let (norm, _) = normalize_dataset_name(&target);
             // Attach flow refs as an edge by adding a synthetic flow reference dataset only if target isn't declared yet?
             // Better: record it as a view-like dataset if absent, or attach via AutoCdc? For v0.1.0, keep flow name as non-view edge record:
+            let projected_columns = extract_projected_columns(&q_sql, is_pipe_sql);
             parsed.datasets.push(Dataset {
                 name: format!("{target} (flow {flow_name})"),
                 normalized_name: norm,
@@ -638,6 +643,7 @@ fn parse_create_flow(
                 refs,
                 expectations: Vec::new(),
                 table_properties: BTreeMap::new(),
+                projected_columns,
                 is_target_shell: false,
             });
         }
@@ -1130,6 +1136,172 @@ pub fn normalize_for_sql_check(sql: &str) -> String {
     out
 }
 
+/// Extracts explicit output column names (lowercased) from the final `SELECT` list.
+///
+/// Returns `None` when the projection contains `*` or cannot be determined unambiguously.
+pub fn extract_projected_columns(query_sql: &str, is_pipe_sql: bool) -> Option<Vec<String>> {
+    let tokens = tokenize_sql(query_sql, 1, 1);
+    if tokens.is_empty() {
+        return None;
+    }
+
+    let select_slice = if is_pipe_sql {
+        // Use the last top-level `|> SELECT ...` stage.
+        let mut last_select: Option<usize> = None;
+        let mut depth = 0usize;
+        for (idx, tok) in tokens.iter().enumerate() {
+            if tok.text == "(" {
+                depth += 1;
+            } else if tok.text == ")" {
+                depth = depth.saturating_sub(1);
+            } else if depth == 0
+                && tok.kind == TokKind::PipeArrow
+                && tokens.get(idx + 1).is_some_and(|t| t.is_kw("SELECT"))
+            {
+                last_select = Some(idx + 2);
+            }
+        }
+        let start = last_select?;
+        let mut end = start;
+        let mut d = 0usize;
+        while end < tokens.len() {
+            let t = &tokens[end];
+            if t.text == "(" {
+                d += 1;
+            } else if t.text == ")" {
+                d = d.saturating_sub(1);
+            } else if d == 0 && t.kind == TokKind::PipeArrow {
+                break;
+            }
+            end += 1;
+        }
+        &tokens[start..end]
+    } else {
+        // Skip optional leading `WITH cte AS (...), ...`
+        let mut i = 0usize;
+        if tokens[0].is_kw("WITH") {
+            let mut d = 0usize;
+            while i < tokens.len() {
+                if tokens[i].text == "(" {
+                    d += 1;
+                } else if tokens[i].text == ")" {
+                    d = d.saturating_sub(1);
+                } else if d == 0 && tokens[i].is_kw("SELECT") {
+                    break;
+                }
+                i += 1;
+            }
+        }
+        if !tokens.get(i).is_some_and(|t| t.is_kw("SELECT")) {
+            return None;
+        }
+        let start = i + 1;
+        let mut end = start;
+        let mut d = 0usize;
+        while end < tokens.len() {
+            let t = &tokens[end];
+            if t.text == "(" {
+                d += 1;
+            } else if t.text == ")" {
+                d = d.saturating_sub(1);
+            } else if d == 0
+                && (t.is_kw("FROM")
+                    || t.is_kw("WHERE")
+                    || t.is_kw("GROUP")
+                    || t.is_kw("ORDER")
+                    || t.is_kw("LIMIT")
+                    || t.is_kw("UNION")
+                    || t.is_kw("EXCEPT")
+                    || t.is_kw("INTERSECT"))
+            {
+                break;
+            }
+            end += 1;
+        }
+        &tokens[start..end]
+    };
+
+    // Strip leading DISTINCT / ALL modifiers.
+    let mut start = 0usize;
+    while select_slice
+        .get(start)
+        .is_some_and(|t| t.is_kw("DISTINCT") || t.is_kw("ALL"))
+    {
+        start += 1;
+    }
+    let list_tokens = &select_slice[start..];
+    if list_tokens.is_empty() {
+        return None;
+    }
+
+    // Split top-level comma-separated projection items.
+    let mut items: Vec<&[SqlToken]> = Vec::new();
+    let mut item_start = 0usize;
+    let mut depth = 0usize;
+    for (idx, tok) in list_tokens.iter().enumerate() {
+        if tok.text == "(" {
+            depth += 1;
+        } else if tok.text == ")" {
+            depth = depth.saturating_sub(1);
+        } else if depth == 0 && tok.text == "," {
+            items.push(&list_tokens[item_start..idx]);
+            item_start = idx + 1;
+        }
+    }
+    items.push(&list_tokens[item_start..]);
+
+    let mut cols = Vec::new();
+    for item in items {
+        if item.is_empty() {
+            continue;
+        }
+        // Any wildcard projection (`*` or `t.*`) makes the full output schema unknown statically.
+        let mut d = 0usize;
+        for tok in item {
+            if tok.text == "(" {
+                d += 1;
+            } else if tok.text == ")" {
+                d = d.saturating_sub(1);
+            } else if d == 0 && tok.text == "*" {
+                return None;
+            }
+        }
+
+        // Check explicit top-level `AS <alias>`.
+        let mut alias: Option<String> = None;
+        let mut d = 0usize;
+        for idx in 0..item.len() {
+            let tok = &item[idx];
+            if tok.text == "(" {
+                d += 1;
+            } else if tok.text == ")" {
+                d = d.saturating_sub(1);
+            } else if d == 0
+                && tok.is_kw("AS")
+                && let Some(name_tok) = item.get(idx + 1)
+            {
+                alias = Some(unquote(&name_tok.text).to_ascii_lowercase());
+            }
+        }
+
+        let col_name = if let Some(a) = alias {
+            a
+        } else {
+            // Take trailing identifier (e.g. `t.amount` -> `amount`, or implicit alias `expr col`).
+            let last = item.last()?;
+            if last.kind != TokKind::Word && last.kind != TokKind::IdentQuoted {
+                return None;
+            }
+            unquote(&last.text).to_ascii_lowercase()
+        };
+        if !col_name.is_empty() && !cols.contains(&col_name) {
+            cols.push(col_name);
+        }
+    }
+
+    if cols.is_empty() { None } else { Some(cols) }
+}
+
 fn read_qualified_name(
     file: &str,
     tokens: &[SqlToken],
@@ -1264,6 +1436,28 @@ STORED AS SCD TYPE 2;
         assert_eq!(flow.keys, vec!["customer_id"]);
         assert_eq!(flow.sequence_by.as_deref(), Some("updated_at"));
         assert_eq!(flow.stored_as_scd_type.as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn extracts_explicit_projected_columns_and_skips_wildcards() {
+        assert_eq!(
+            extract_projected_columns(
+                "SELECT o.order_id, SUM(amount) AS total_revenue FROM orders o GROUP BY o.order_id",
+                false
+            ),
+            Some(vec!["order_id".to_string(), "total_revenue".to_string()])
+        );
+        assert_eq!(
+            extract_projected_columns(
+                "FROM bronze |> WHERE id > 0 |> SELECT order_id, amount AS amt",
+                true
+            ),
+            Some(vec!["order_id".to_string(), "amt".to_string()])
+        );
+        assert_eq!(
+            extract_projected_columns("SELECT * FROM orders", false),
+            None
+        );
     }
 
     proptest! {

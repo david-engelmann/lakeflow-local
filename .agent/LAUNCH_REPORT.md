@@ -56,3 +56,13 @@ Measured on `examples/valid-medallion`:
 - **CI & Pages workflows:** upgraded `actions/checkout@v4` -> `actions/checkout@v7` across all workflows (and `init.rs` scaffold), added `examples/broken-medallion` exit-`3` + SARIF check, extended secret leak scan to `.html`/`.css`/`.js`, and added `.github/workflows/pages.yml`.
 - **Visual assets, product site & interactive playground:** rendered 2× matte-obsidian `docs/images/hero-banner.png`, `docs/images/architecture.png`, and `site/assets/og-card.png`; shipped `site/index.html` and `site/demo.html` (3 presets, client-side validator, SARIF/Markdown/SVG DAG/dry-run tabs); upgraded `README.md` to flagship `localhouse.dev` style.
 - **Verification:** `fmt`, `clippy -D warnings`, `test --workspace` (24 unit/e2e + 3 doc-tests), `doc -D warnings`, `cargo deny check`, `cargo package --workspace --allow-dirty --no-verify --offline`, `actionlint` (5 workflows), `examples/valid-medallion` (exit `0`), `examples/broken-medallion` (exit `3`, 13 SARIF results), and secret leak scan clean across 60 files.
+
+## v0.2.0 Roadmap Release (2027-01-01)
+
+- **Version bump:** `0.2.0` across all 5 crates (`toml = "0.8"` added to workspace deps).
+- **Policy & inline ignores (`lakeflow-bundle`):** `.lakeflow.toml` (`--config <path>`) rule disables, severity overrides, gold/PII expectation knobs, and inline `--` / `# lakeflow:ignore` & `ignore-next-line` directives.
+- **SQL column contract (`LF107`) & Python loops (`lakeflow-dag`):** extracts explicit non-wildcard `SELECT` output columns (standard SQL & Pipe Syntax), checks expectation predicates against projected columns, and expands static module-level `for <var> in ["a", "b"]:` Python loops.
+- **Auto-CDC dry-run simulation (`lakeflow-exec`):** executes SCD Type 1 (`ROW_NUMBER()`) and SCD Type 2 (`__START_AT` / `__END_AT` via `LEAD()`) in DataFusion during `lakeflow-local test`.
+- **Target plan diff & LSP (`lakeflow-cli`):** added `plan --compare <target>` (text & JSON) and zero-dependency stdio JSON-RPC 2.0 / LSP 3.17 server (`lakeflow-local lsp`) with live `publishDiagnostics` and rule hover docs.
+- **GitHub Action & release readiness:** added root composite `action.yml`, gated `publish-crates` in `release.yml` behind `CRATES_IO_ENABLED`/`CRATES_IO_BOOTSTRAP`, updated `examples/valid-medallion/fixtures/bronze_customers.jsonl` to showcase SCD Type 2, and fixed responsive nav wrapping on `site/index.html` (`<= 900px`).
+- **Verification:** `fmt`, `clippy -D warnings`, `test --workspace` (37 passed, 0 failed), `doc -D warnings`, `cargo deny check`, `cargo package --workspace --allow-dirty --no-verify --offline`, `actionlint`, smoke tests (`validate`, `plan --compare`, `test` SCD2, `broken-medallion` exit `3`), and secret leak scan clean across 63 files.
