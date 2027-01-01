@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://david-engelmann.github.io/lakeflow-local/sitemap.xml

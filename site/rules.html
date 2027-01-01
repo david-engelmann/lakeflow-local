@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rule Catalog (39 Rules) — lakeflow-local v0.2.0</title>
+  <meta name="description" content="Searchable reference of all 39 stable lakeflow-local diagnostic rules (LF001–LF402) with severities, descriptions, and copyable .lakeflow.toml overrides." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <meta property="og:title" content="Rule Catalog (39 Rules) — lakeflow-local v0.2.0" />
+  <meta property="og:description" content="Filter all 39 stable LF001–LF402 diagnostics by category and severity and copy .lakeflow.toml overrides." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://david-engelmann.github.io/lakeflow-local/rules.html" />
+  <meta property="og:image" content="https://david-engelmann.github.io/lakeflow-local/assets/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://david-engelmann.github.io/lakeflow-local/assets/og-card.png" />
+  <style>
+    :root {
+      --bg: #09090b; --card: #121318; --card-hi: #171820;
+      --border: rgba(255,255,255,0.085); --border-hi: rgba(255,255,255,0.16);
+      --text: #fafafa; --muted: #a1a1aa; --dim: #71717a;
+      --accent: #f97316; --accent-soft: rgba(249,115,22,0.14);
+      --teal: #10b981; --ok: #34d399; --warn: #fbbf24; --err: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
+      line-height: 1.55; overflow-x: hidden; -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, pre { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      background: rgba(9,9,11,0.84); border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1200px; margin: 0 auto; padding: 13px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 0.98rem; white-space: nowrap; flex-shrink: 0; }
+    .brand-pill {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff; font-family: "SF Mono", Menlo, monospace;
+      font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    .nav-links { display: flex; flex-wrap: nowrap; white-space: nowrap; align-items: center; gap: 18px; font-size: 0.86rem; color: var(--muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); }
+    .nav-cta {
+      background: var(--accent-soft); border: 1px solid rgba(249,115,22,0.48);
+      color: #ffedd5 !important; padding: 6px 13px; border-radius: 8px; font-weight: 650;
+    }
+    .nav-cta:hover { background: var(--accent); color: #fff !important; }
+    @media (max-width: 900px) { .nav-hide-sm { display: none; } .nav-inner { padding: 12px 16px; } .nav-links { gap: 12px; font-size: 0.82rem; } }
+    @media (max-width: 560px) { .nav-hide-xs { display: none; } .nav-cta { padding: 5px 10px; font-size: 0.78rem; } }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 40px 24px 64px; }
+    @media (max-width: 560px) { .container { padding: 26px 16px 48px; } }
+
+    .hero { margin-bottom: 28px; }
+    .eyebrow {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.75rem; font-weight: 700;
+      color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 8px;
+    }
+    h1 { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 850; letter-spacing: -0.035em; margin-bottom: 10px; }
+    .lead { color: var(--muted); font-size: 1rem; max-width: 720px; }
+
+    .controls {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; margin-bottom: 22px; display: grid; gap: 14px;
+    }
+    .search-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    input#search {
+      flex: 1; min-width: 240px; padding: 10px 14px; border-radius: 9px;
+      border: 1px solid var(--border-hi); background: #0a0b0f; color: var(--text);
+      font-size: 0.9rem; outline: none;
+    }
+    input#search:focus { border-color: var(--accent); }
+    .count-pill {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.78rem; font-weight: 700;
+      color: #6ee7b7; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.28);
+      padding: 7px 12px; border-radius: 999px; white-space: nowrap;
+    }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .filter-label {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--dim); margin-right: 4px;
+    }
+    .pill {
+      cursor: pointer; border: 1px solid var(--border); background: #0e0f14; color: var(--muted);
+      padding: 5px 11px; border-radius: 999px; font-size: 0.79rem; font-weight: 620; transition: 0.14s ease;
+    }
+    .pill:hover { color: var(--text); border-color: var(--border-hi); }
+    .pill.active { background: var(--accent-soft); border-color: rgba(249,115,22,0.5); color: #ffedd5; }
+    .pill.sev.active { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.45); color: #6ee7b7; }
+
+    .rules-list { display: grid; gap: 11px; }
+    .rule-card {
+      background: linear-gradient(180deg, rgba(22,23,30,0.92), rgba(14,15,20,0.96));
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      transition: border-color 0.14s ease;
+    }
+    .rule-card:hover { border-color: var(--border-hi); }
+    .rule-card summary {
+      list-style: none; cursor: pointer; padding: 14px 18px;
+      display: grid; grid-template-columns: 74px 86px 1fr auto; gap: 14px; align-items: center;
+    }
+    .rule-card summary::-webkit-details-marker { display: none; }
+    @media (max-width: 720px) {
+      .rule-card summary { grid-template-columns: 68px 80px 1fr; }
+      .cat-tag { display: none; }
+    }
+    .rid { font-family: "SF Mono", Menlo, monospace; font-weight: 800; font-size: 0.88rem; color: #fdba74; }
+    .sev-badge {
+      display: inline-flex; justify-content: center;
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.7rem; font-weight: 700;
+      text-transform: uppercase; padding: 3px 8px; border-radius: 6px;
+    }
+    .sev-badge.error { color: var(--err); background: rgba(248,113,113,0.13); border: 1px solid rgba(248,113,113,0.28); }
+    .sev-badge.warning { color: var(--warn); background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.26); }
+    .sev-badge.note { color: var(--ok); background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.28); }
+    .r-title { font-weight: 700; font-size: 0.94rem; color: var(--text); }
+    .r-short { font-size: 0.84rem; color: var(--muted); }
+    .cat-tag {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.72rem; color: var(--dim);
+      border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+    .rule-body {
+      padding: 0 18px 16px; border-top: 1px solid rgba(255,255,255,0.06);
+      background: #0b0c10;
+    }
+    .rule-full { padding: 13px 0 10px; color: #d4d4d8; font-size: 0.89rem; }
+    .snip-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: #121318; border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 12px;
+    }
+    .snip-bar code { font-size: 0.77rem; color: #e4e4e7; overflow-x: auto; white-space: nowrap; }
+    .copy-btn {
+      background: var(--card-hi); border: 1px solid var(--border-hi); color: var(--text);
+      padding: 4px 10px; border-radius: 6px; font-size: 0.73rem; font-weight: 650; cursor: pointer; flex-shrink: 0;
+    }
+    .copy-btn:hover { border-color: var(--accent); }
+    .empty { text-align: center; padding: 40px 16px; color: var(--dim); }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 24px;
+      text-align: center; font-size: 0.82rem; color: var(--dim);
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-pill">LF</span>
+        <span>lakeflow-local</span>
+      </a>
+      <div class="nav-links">
+        <a href="docs.html">Docs</a>
+        <a class="active" href="rules.html">Rules</a>
+        <a class="nav-hide-sm" href="index.html#features">Features</a>
+        <a class="nav-hide-xs" href="https://github.com/david-engelmann/lakeflow-local">GitHub</a>
+        <a class="nav-cta" href="demo.html">Interactive Demo</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="hero">
+      <div class="eyebrow">Stable Diagnostic Registry &middot; v0.2.0</div>
+      <h1>Rule Catalog</h1>
+      <p class="lead">Every stable diagnostic ID from <code>RULE_CATALOG</code> (<code>LF001</code>&ndash;<code>LF402</code>). Click any rule to inspect its full description and copy a <code>.lakeflow.toml</code> override or inline ignore directive.</p>
+    </div>
+
+    <div class="controls">
+      <div class="search-row">
+        <input id="search" type="search" placeholder="Search rule ID, name, or keyword (e.g. LF107, cron, SCD2, secret, Pipe)..." autocomplete="off" />
+        <span id="match-count" class="count-pill">39 / 39 rules</span>
+      </div>
+      <div class="filter-row" id="cat-filters">
+        <span class="filter-label">Category</span>
+        <button class="pill active" data-cat="All" type="button">All</button>
+        <button class="pill" data-cat="Bundles" type="button">Bundles</button>
+        <button class="pill" data-cat="Pipeline DAG" type="button">Pipeline DAG</button>
+        <button class="pill" data-cat="Expectations" type="button">Expectations</button>
+        <button class="pill" data-cat="Dry-Run" type="button">Dry-Run</button>
+        <button class="pill" data-cat="Auto-CDC" type="button">Auto-CDC</button>
+        <button class="pill" data-cat="SQL & Pipe" type="button">SQL &amp; Pipe</button>
+      </div>
+      <div class="filter-row" id="sev-filters">
+        <span class="filter-label">Severity</span>
+        <button class="pill sev active" data-sev="All" type="button">All</button>
+        <button class="pill sev" data-sev="error" type="button">Error</button>
+        <button class="pill sev" data-sev="warning" type="button">Warning</button>
+        <button class="pill sev" data-sev="note" type="button">Note</button>
+      </div>
+    </div>
+
+    <div class="rules-list" id="rules-list"></div>
+  </main>
+
+  <footer>Not affiliated with or endorsed by Databricks. &middot; MIT License &middot; <a href="index.html" style="color:var(--teal);">lakeflow-local</a> &middot; <a href="https://localhouse.dev" style="color:var(--teal);">localhouse.dev</a></footer>
+
+  <script>
+    const RULES = [
+      { id: "LF001", cat: "Bundles", sev: "error", name: "BundleNotFound", short: "Asset Bundle configuration file missing or unreadable", full: "No databricks.yml or databricks.yaml file could be read at the requested path." },
+      { id: "LF002", cat: "Bundles", sev: "error", name: "BundleYamlSyntax", short: "Invalid YAML syntax or schema in Asset Bundle", full: "The Asset Bundle YAML file failed structured parsing or violated expected mapping/sequence types." },
+      { id: "LF003", cat: "Bundles", sev: "error", name: "BundleMissingName", short: "Missing required bundle.name field", full: "Databricks Asset Bundles require a non-empty bundle.name string." },
+      { id: "LF004", cat: "Bundles", sev: "error", name: "BundleIncludeError", short: "Invalid or escaping include pattern in Asset Bundle", full: "An include glob matched no files, escaped the bundle root directory, or formed an include cycle." },
+      { id: "LF005", cat: "Bundles", sev: "error", name: "BundleUnresolvedVariable", short: "Unresolved interpolation variable", full: "A ${var.*}, ${bundle.*}, or ${...} substitution could not be resolved for the active target." },
+      { id: "LF006", cat: "Bundles", sev: "error", name: "BundleCyclicVariable", short: "Cyclic variable substitution", full: "Variable definitions reference each other in a cycle and cannot be interpolated." },
+      { id: "LF007", cat: "Bundles", sev: "error", name: "BundleInvalidTarget", short: "Invalid or unknown target configuration", full: "The requested target does not exist, multiple targets specify default: true, or target.mode is invalid." },
+      { id: "LF008", cat: "Bundles", sev: "error", name: "BundleMissingSourcePath", short: "Referenced library, notebook, or script path does not exist", full: "A pipeline library or job task path does not exist on disk relative to its declaring YAML file." },
+      { id: "LF009", cat: "Bundles", sev: "error", name: "BundleInvalidSchedule", short: "Invalid Quartz cron expression or trigger configuration", full: "A job schedule quartz_cron_expression or periodic trigger interval is malformed." },
+      { id: "LF010", cat: "Bundles", sev: "error", name: "BundleHardcodedSecret", short: "Hardcoded secret or token detected", full: "A credential, API token, cloud access key, private key, or plaintext secret was found in configuration or source." },
+      { id: "LF011", cat: "Bundles", sev: "warning", name: "BundleInvalidPipelineConfig", short: "Invalid pipeline resource configuration", full: "A pipeline resource specifies an invalid edition/channel, misses catalog/target, or enables development mode in production." },
+      { id: "LF012", cat: "Bundles", sev: "error", name: "BundleInvalidJobDag", short: "Invalid job task dependency or cycle", full: "A job task depends on an unknown task_key or participates in a dependency cycle." },
+      { id: "LF013", cat: "Bundles", sev: "warning", name: "BundleInvalidOverride", short: "Invalid resource override or duplicate key", full: "A target resource override references an undeclared resource or defines conflicting structure." },
+
+      { id: "LF100", cat: "Pipeline DAG", sev: "error", name: "PipelineParseError", short: "Syntax error in pipeline SQL or Python file", full: "A pipeline source file could not be tokenized or parsed cleanly." },
+      { id: "LF101", cat: "Pipeline DAG", sev: "error", name: "PipelineCycle", short: "Dependency cycle detected in pipeline DAG", full: "Two or more Lakeflow / DLT datasets form a cycle and cannot be scheduled topologically." },
+      { id: "LF102", cat: "Pipeline DAG", sev: "error", name: "PipelineMissingUpstream", short: "Referenced upstream table or view is missing", full: "A LIVE.*, dlt.read*, dp.read*, or Auto-CDC source references a dataset that is not defined in the pipeline." },
+      { id: "LF103", cat: "Pipeline DAG", sev: "error", name: "PipelineDuplicateDataset", short: "Duplicate dataset definition in pipeline", full: "Two or more streaming tables, materialized views, or views declare the same dataset name." },
+      { id: "LF104", cat: "Pipeline DAG", sev: "warning", name: "PipelineOrphanDataset", short: "Unused or orphaned view or table", full: "A view or temporary dataset has no downstream consumers inside the pipeline." },
+      { id: "LF105", cat: "Pipeline DAG", sev: "warning", name: "PipelineStreamingMismatch", short: "Streaming read targets a non-streaming dataset", full: "STREAM(...) or read_stream(...) reads from a materialized view or batch view rather than a streaming table." },
+      { id: "LF106", cat: "Pipeline DAG", sev: "warning", name: "PipelineEmpty", short: "Pipeline contains no dataset definitions", full: "Configured pipeline libraries did not yield any tables, materialized views, views, or Auto-CDC flows." },
+      { id: "LF107", cat: "Pipeline DAG", sev: "warning", name: "ExpectationUnknownColumn", short: "Expectation references column absent from explicit SELECT projection", full: "An expectation predicate references a column name that is not present in the dataset's explicit SELECT column list." },
+
+      { id: "LF200", cat: "Expectations", sev: "error", name: "ExpectationSyntaxError", short: "Invalid expectation constraint syntax", full: "An expectation is missing a name or predicate expression, or specifies an unsupported violation action." },
+      { id: "LF201", cat: "Expectations", sev: "warning", name: "ExpectationDuplicateName", short: "Duplicate expectation name on dataset", full: "Multiple expectations on the same dataset share the same name, making quality metrics ambiguous." },
+      { id: "LF202", cat: "Expectations", sev: "error", name: "ExpectationContradiction", short: "Contradictory expectations on dataset", full: "Two expectations on the same dataset cannot both evaluate to true simultaneously." },
+      { id: "LF203", cat: "Expectations", sev: "warning", name: "ExpectationMissingFailPolicy", short: "Missing expect_or_fail on gold or PII dataset", full: "Gold-layer or PII-tagged datasets should define at least one failing expectation (expect_or_fail / ON VIOLATION FAIL UPDATE)." },
+      { id: "LF204", cat: "Expectations", sev: "warning", name: "ExpectationConstantPredicate", short: "Tautological or always-false expectation predicate", full: "An expectation predicate simplifies to a constant boolean (e.g. true, false, 1 = 1, 1 = 0)." },
+
+      { id: "LF210", cat: "Dry-Run", sev: "error", name: "ExpectationFailViolation", short: "Dry-run expect_or_fail violation", full: "Local DataFusion dry-run found rows violating an expect_or_fail / ON VIOLATION FAIL UPDATE constraint." },
+      { id: "LF211", cat: "Dry-Run", sev: "warning", name: "ExpectationDropViolation", short: "Dry-run expect_or_drop rows dropped", full: "Local DataFusion dry-run dropped rows violating an expect_or_drop / ON VIOLATION DROP ROW constraint." },
+      { id: "LF212", cat: "Dry-Run", sev: "note", name: "ExpectationWarnViolation", short: "Dry-run expect violation (retained)", full: "Local DataFusion dry-run observed rows violating a retaining expect constraint." },
+      { id: "LF213", cat: "Dry-Run", sev: "error", name: "DryRunExecutionError", short: "Local DataFusion dry-run failed for dataset", full: "A SQL transformation or expectation predicate could not execute against the provided local fixtures." },
+
+      { id: "LF300", cat: "Auto-CDC", sev: "error", name: "AutoCdcMissingKeys", short: "Auto-CDC flow missing keys", full: "APPLY CHANGES INTO / create_auto_cdc_flow requires a non-empty keys list." },
+      { id: "LF301", cat: "Auto-CDC", sev: "error", name: "AutoCdcMissingSequenceBy", short: "Auto-CDC flow missing sequence_by", full: "APPLY CHANGES INTO / create_auto_cdc_flow requires a sequence_by column or struct expression." },
+      { id: "LF302", cat: "Auto-CDC", sev: "error", name: "AutoCdcInvalidScdType", short: "Auto-CDC invalid stored_as_scd_type", full: "stored_as_scd_type must be 1 (SCD Type 1) or 2 (SCD Type 2)." },
+      { id: "LF303", cat: "Auto-CDC", sev: "error", name: "AutoCdcMissingTargetStreamingTable", short: "Auto-CDC target streaming table missing or wrong kind", full: "An Auto-CDC flow must target a declared STREAMING TABLE (create_streaming_table / CREATE STREAMING TABLE)." },
+      { id: "LF304", cat: "Auto-CDC", sev: "error", name: "AutoCdcMissingSource", short: "Auto-CDC flow missing source dataset", full: "APPLY CHANGES INTO / create_auto_cdc_flow requires a source dataset name." },
+      { id: "LF305", cat: "Auto-CDC", sev: "error", name: "AutoCdcInvalidHistoryConfig", short: "Invalid track_history configuration for SCD type", full: "TRACK HISTORY ON / track_history_column_list is only valid with SCD Type 2." },
+
+      { id: "LF400", cat: "SQL & Pipe", sev: "error", name: "PipeSqlSyntaxError", short: "Databricks Pipe SQL syntax error", full: "pipesql-core reported a syntax error inside a Pipe Syntax (|>) query." },
+      { id: "LF401", cat: "SQL & Pipe", sev: "error", name: "PipeSqlUnsupportedOperator", short: "Pipe SQL operator unsupported in Databricks SQL", full: "pipesql-core reported an operator that is not supported by the Databricks SQL pipe dialect." },
+      { id: "LF402", cat: "SQL & Pipe", sev: "warning", name: "SqlSyntaxError", short: "Standard SQL syntax error in pipeline query", full: "sqlparser (DatabricksDialect) reported a syntax error in a pipeline SQL query." }
+    ];
+
+    let activeCat = "All";
+    let activeSev = "All";
+    const listEl = document.getElementById("rules-list");
+    const countEl = document.getElementById("match-count");
+    const searchEl = document.getElementById("search");
+
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      const filtered = RULES.filter((r) => {
+        if (activeCat !== "All" && r.cat !== activeCat) return false;
+        if (activeSev !== "All" && r.sev !== activeSev) return false;
+        if (!q) return true;
+        return r.id.toLowerCase().includes(q)
+          || r.name.toLowerCase().includes(q)
+          || r.short.toLowerCase().includes(q)
+          || r.full.toLowerCase().includes(q)
+          || r.cat.toLowerCase().includes(q);
+      });
+      countEl.textContent = `${filtered.length} / ${RULES.length} rules`;
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">No rules match your current filters.</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map((r) => {
+        const snippet = r.sev === "warning"
+          ? `[rules.severity_overrides] ${r.id} = "error"  # or disable = ["${r.id}"]`
+          : `[rules] disable = ["${r.id}"]  # or -- lakeflow:ignore ${r.id}`;
+        const tomlCopy = r.sev === "warning"
+          ? `[rules.severity_overrides]\n${r.id} = "error"`
+          : `[rules]\ndisable = ["${r.id}"]`;
+        return `<details class="rule-card">
+          <summary>
+            <span class="rid">${esc(r.id)}</span>
+            <span class="sev-badge ${r.sev}">${esc(r.sev)}</span>
+            <div>
+              <div class="r-title">${esc(r.name)}</div>
+              <div class="r-short">${esc(r.short)}</div>
+            </div>
+            <span class="cat-tag">${esc(r.cat)}</span>
+          </summary>
+          <div class="rule-body">
+            <div class="rule-full">${esc(r.full)}</div>
+            <div class="snip-bar">
+              <code>${esc(snippet)}</code>
+              <button class="copy-btn" type="button" data-copy="${esc(tomlCopy)}">Copy TOML</button>
+            </div>
+          </div>
+        </details>`;
+      }).join("");
+
+      listEl.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async (ev) => {
+          ev.stopPropagation();
+          try {
+            await navigator.clipboard.writeText(btn.dataset.copy || "");
+            btn.textContent = "Copied!";
+            setTimeout(() => { btn.textContent = "Copy TOML"; }, 1200);
+          } catch (_) {
+            btn.textContent = "Select";
+          }
+        });
+      });
+    }
+
+    searchEl.addEventListener("input", render);
+    document.querySelectorAll("#cat-filters .pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#cat-filters .pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCat = btn.dataset.cat;
+        render();
+      });
+    });
+    document.querySelectorAll("#sev-filters .pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#sev-filters .pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeSev = btn.dataset.sev;
+        render();
+      });
+    });
+    render();
+  </script>
+</body>
+</html>

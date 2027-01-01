@@ -154,7 +154,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Run lakeflow-local validation (SARIF)
-        run: lakeflow-local validate --path . --target prod --format sarif --fail-on error > results.sarif
+        uses: david-engelmann/lakeflow-local@v0.2.0
+        with:
+          path: .
+          target: prod
+          fail-on: error
+          sarif-file: results.sarif
       - name: Upload SARIF to GitHub Code Scanning
         if: always()
         uses: github/codeql-action/upload-sarif@v3

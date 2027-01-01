@@ -4,15 +4,17 @@ These two self-contained examples run 100% offline with zero cloud credentials.
 
 ## 1. Passing Medallion Pipeline (`examples/valid-medallion`)
 
-Demonstrates a clean Asset Bundle (`databricks.yml`), SQL + Databricks Pipe Syntax (`|>`), modern Python `@dp` Auto-CDC (`SCD Type 2`), and CSV/JSONL fixtures:
+Demonstrates a clean Asset Bundle (`databricks.yml`), SQL + Databricks Pipe Syntax (`|>`), modern Python `@dp` Auto-CDC (`SCD Type 2`), and CSV/JSONL fixtures (`test` evaluates `dim_customers (auto_cdc_scd2)` in DataFusion alongside SQL/Pipe expectations):
 
 ```bash
 # Returns exit code 0
 lakeflow-local validate --path examples/valid-medallion --target prod --format text --fail-on warning
-lakeflow-local validate --path examples/valid-medallion --target prod --format sarif --fail-on warning
+lakeflow-local validate --path examples/valid-medallion --target prod --config .lakeflow.toml --format sarif --fail-on warning
 lakeflow-local graph --path examples/valid-medallion --format mermaid
 lakeflow-local plan --path examples/valid-medallion --target prod --format json
+lakeflow-local plan --path examples/valid-medallion --target dev --compare prod --format text
 lakeflow-local test --path examples/valid-medallion --fixtures fixtures --format text --fail-on error
+lakeflow-local lsp
 ```
 
 ## 2. Broken PR Demo (`examples/broken-medallion`)

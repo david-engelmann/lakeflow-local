@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/david-engelmann/lakeflow-local/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/david-engelmann/lakeflow-local/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI" /></a>
+  <a href="https://github.com/david-engelmann/lakeflow-local/releases/latest"><img src="https://img.shields.io/github/v/release/david-engelmann/lakeflow-local?style=flat-square&amp;color=f97316&amp;label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/MSRV-1.95.0-f97316?style=flat-square" alt="MSRV 1.95.0" />
   <a href="https://david-engelmann.github.io/lakeflow-local/demo.html"><img src="https://img.shields.io/badge/Interactive%20Demo-Live-10b981?style=flat-square" alt="Interactive Browser Demo" /></a>
   <a href="https://david-engelmann.github.io/lakeflow-local/"><img src="https://img.shields.io/badge/Product%20Site-Docs-0ea5e9?style=flat-square" alt="Product Site" /></a>
@@ -12,14 +13,14 @@
 
 <p align="center">
   <a href="https://david-engelmann.github.io/lakeflow-local/"><strong>Product Site</strong></a> &middot;
+  <a href="https://david-engelmann.github.io/lakeflow-local/docs.html"><strong>Docs</strong></a> &middot;
+  <a href="https://david-engelmann.github.io/lakeflow-local/rules.html"><strong>Rules (39)</strong></a> &middot;
   <a href="https://david-engelmann.github.io/lakeflow-local/demo.html"><strong>Interactive Demo</strong></a> &middot;
   <a href="#60-second-quickstart">Quickstart</a> &middot;
   <a href="#architecture">Architecture</a> &middot;
-  <a href="#rule-ids">Rule IDs</a> &middot;
   <a href="#benchmarks">Benchmarks</a> &middot;
   <a href="https://localhouse.dev"><strong>localhouse.dev</strong></a> &middot;
-  <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/COMPATIBILITY.md">Compatibility</a> &middot;
-  <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/ROADMAP.md">Roadmap</a>
+  <a href="docs/DEPLOYING.md">Deploying</a>
 </p>
 
 **Offline Databricks Asset Bundles (`databricks.yml`) & Lakeflow / DLT DAG, expectation, and Auto-CDC validator** — catches cycles, missing upstreams, invalid expectations, broken Auto-CDC configs, invalid Pipe SQL, and hardcoded secrets locally in PR CI in milliseconds, emitting **SARIF 2.1.0**, Markdown, JSON, and Mermaid DAGs with zero cloud credentials.
@@ -45,6 +46,9 @@
 ```bash
 # Install from GitHub (or build locally with cargo build --release)
 cargo install --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli
+
+# Or run the non-root container from GHCR
+docker run --rm -v "$PWD:/workspace" ghcr.io/david-engelmann/lakeflow-local:v0.2.0 validate --path . --target prod --format sarif
 
 # Validate a clean medallion bundle (exit code 0)
 lakeflow-local validate --path examples/valid-medallion --target prod --format text --fail-on warning
@@ -95,7 +99,7 @@ lakeflow-local init --out ./my-pipeline
 - `crates/lakeflow-dag` — SQL & Python tokenizers/parsers, `pipesql-core` validation, expectation analyzer, Auto-CDC validator, and `petgraph` DAG engine.
 - `crates/lakeflow-exec` — offline DataFusion `55` + `deltalake-core` `1.1.5` dry-run executor.
 - `crates/lakeflow-sarif` — SARIF 2.1.0, JSON, Markdown, text, Mermaid, and Graphviz DOT emitters.
-- `crates/lakeflow-cli` — `lakeflow-local` CLI (`validate`, `graph`, `test`, `plan`, `init`).
+- `crates/lakeflow-cli` — `lakeflow-local` CLI (`validate`, `graph`, `test`, `plan`, `lsp`, `init`).
 
 ---
 
@@ -173,7 +177,7 @@ Measured with the `--release` binary on `examples/valid-medallion` (bundle YAML 
 
 ## Documentation
 
-- [SPEC.md](SPEC.md) · [COMPATIBILITY.md](COMPATIBILITY.md) · [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md)
+- [docs/DEPLOYING.md](docs/DEPLOYING.md) · [SPEC.md](SPEC.md) · [COMPATIBILITY.md](COMPATIBILITY.md) · [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md)
 
 ## License
 

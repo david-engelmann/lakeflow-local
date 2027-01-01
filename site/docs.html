@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documentation — lakeflow-local v0.2.0</title>
+  <meta name="description" content="Complete CLI, policy (.lakeflow.toml), DataFusion Auto-CDC dry-run, GitHub Actions, stdio LSP, and deployment docs for lakeflow-local." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <meta property="og:title" content="Documentation — lakeflow-local v0.2.0" />
+  <meta property="og:description" content="CLI reference, policy engine, Auto-CDC SCD1/2 dry-runs, SARIF 2.1.0 CI integration, and LSP setup." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://david-engelmann.github.io/lakeflow-local/docs.html" />
+  <meta property="og:image" content="https://david-engelmann.github.io/lakeflow-local/assets/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://david-engelmann.github.io/lakeflow-local/assets/og-card.png" />
+  <style>
+    :root {
+      --bg: #09090b; --bg-alt: #0d0e13; --card: #121318; --card-hi: #171820;
+      --border: rgba(255,255,255,0.085); --border-hi: rgba(255,255,255,0.16);
+      --text: #fafafa; --muted: #a1a1aa; --dim: #71717a;
+      --accent: #f97316; --accent-soft: rgba(249,115,22,0.13);
+      --teal: #10b981; --ok: #34d399; --warn: #fbbf24; --err: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
+      line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, pre { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      background: rgba(9,9,11,0.84); border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1240px; margin: 0 auto; padding: 13px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 0.98rem; white-space: nowrap; flex-shrink: 0; }
+    .brand-pill {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff; font-family: "SF Mono", Menlo, monospace;
+      font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    .nav-links { display: flex; flex-wrap: nowrap; white-space: nowrap; align-items: center; gap: 18px; font-size: 0.86rem; color: var(--muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); }
+    .nav-cta {
+      background: var(--accent-soft); border: 1px solid rgba(249,115,22,0.48);
+      color: #ffedd5 !important; padding: 6px 13px; border-radius: 8px; font-weight: 650;
+    }
+    .nav-cta:hover { background: var(--accent); color: #fff !important; }
+    @media (max-width: 900px) { .nav-hide-sm { display: none; } .nav-inner { padding: 12px 16px; } .nav-links { gap: 12px; font-size: 0.82rem; } }
+    @media (max-width: 560px) { .nav-hide-xs { display: none; } .nav-cta { padding: 5px 10px; font-size: 0.78rem; } }
+
+    .layout {
+      max-width: 1240px; margin: 0 auto; padding: 32px 24px 64px;
+      display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 38px;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; gap: 20px; padding: 20px 16px 48px; }
+      aside.toc { position: static; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    }
+
+    aside.toc {
+      position: sticky; top: 76px; align-self: start;
+      font-size: 0.85rem;
+    }
+    .toc-title {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.72rem; font-weight: 700;
+      color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;
+    }
+    aside.toc a {
+      display: block; color: var(--muted); padding: 6px 10px;
+      border-left: 2px solid rgba(255,255,255,0.08); transition: 0.14s ease;
+    }
+    aside.toc a:hover { color: var(--text); border-left-color: var(--accent); background: rgba(255,255,255,0.02); }
+
+    article { max-width: 860px; }
+    .doc-hero {
+      padding-bottom: 24px; margin-bottom: 30px;
+      border-bottom: 1px solid var(--border);
+    }
+    .doc-pill {
+      display: inline-block; font-family: "SF Mono", Menlo, monospace;
+      font-size: 0.73rem; font-weight: 700; color: #6ee7b7;
+      background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3);
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 850; letter-spacing: -0.035em; margin-bottom: 10px; }
+    .doc-lead { color: var(--muted); font-size: 1.04rem; }
+
+    section { scroll-margin-top: 82px; margin-bottom: 46px; }
+    h2 {
+      font-size: 1.48rem; font-weight: 800; letter-spacing: -0.025em;
+      margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    h3 { font-size: 1.06rem; font-weight: 720; margin: 20px 0 8px; color: #f4f4f5; }
+    p { color: #d4d4d8; font-size: 0.94rem; margin-bottom: 12px; }
+    ul { margin: 8px 0 14px 20px; color: #d4d4d8; font-size: 0.93rem; }
+    li { margin-bottom: 6px; }
+    p code, li code, td code {
+      color: #fdba74; background: rgba(249,115,22,0.1);
+      padding: 1px 6px; border-radius: 5px; font-size: 0.85em;
+    }
+    article a.link { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
+
+    .code-block {
+      position: relative; background: #0a0b0f;
+      border: 1px solid var(--border-hi); border-radius: 11px;
+      margin: 12px 0 18px; overflow: hidden;
+    }
+    .code-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 13px; background: #121318; border-bottom: 1px solid var(--border);
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.74rem; color: var(--muted);
+    }
+    .copy-btn {
+      background: var(--card-hi); border: 1px solid var(--border-hi); color: var(--text);
+      padding: 3px 9px; border-radius: 6px; font-size: 0.72rem; font-weight: 650; cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); }
+    .copy-btn.copied { border-color: var(--teal); color: #6ee7b7; }
+    .code-block pre {
+      padding: 14px 16px; font-size: 0.81rem; line-height: 1.56;
+      color: #e4e4e7; overflow-x: auto;
+    }
+
+    .callout {
+      background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.28);
+      border-left: 3px solid var(--teal); border-radius: 10px;
+      padding: 13px 16px; margin: 14px 0 18px; font-size: 0.9rem; color: #d4d4d8;
+    }
+    .callout.or {
+      background: rgba(249,115,22,0.08); border-color: rgba(249,115,22,0.28);
+      border-left-color: var(--accent);
+    }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; margin: 12px 0 18px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); min-width: 520px; }
+    th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+    th { background: #171820; color: var(--muted); font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.07em; }
+    tr:last-child td { border-bottom: none; }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 24px;
+      text-align: center; font-size: 0.82rem; color: var(--dim);
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-pill">LF</span>
+        <span>lakeflow-local</span>
+      </a>
+      <div class="nav-links">
+        <a class="active" href="docs.html">Docs</a>
+        <a href="rules.html">Rules</a>
+        <a class="nav-hide-sm" href="index.html#features">Features</a>
+        <a class="nav-hide-xs" href="https://github.com/david-engelmann/lakeflow-local">GitHub</a>
+        <a class="nav-cta" href="demo.html">Interactive Demo</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">On This Page</div>
+      <a href="#install">Installation</a>
+      <a href="#quickstart">60-Second Quickstart</a>
+      <a href="#cli">CLI Reference &amp; Exit Codes</a>
+      <a href="#policy">Policy &amp; Inline Ignores</a>
+      <a href="#dryrun">DataFusion &amp; Auto-CDC</a>
+      <a href="#actions">GitHub Actions &amp; SARIF</a>
+      <a href="#lsp">Editor LSP Integration</a>
+      <a href="#deploying">Deploying &amp; Releasing</a>
+    </aside>
+
+    <article>
+      <div class="doc-hero">
+        <span class="doc-pill">v0.2.0 Documentation &middot; Offline-First</span>
+        <h1>lakeflow-local Docs</h1>
+        <p class="doc-lead">Everything you need to validate Databricks Asset Bundles, Lakeflow / DLT SQL &amp; Python DAGs, expectations, Pipe Syntax (<code>|&gt;</code>), and Auto-CDC locally with zero cloud credentials.</p>
+      </div>
+
+      <section id="install">
+        <h2>Installation</h2>
+        <p>Choose whichever delivery channel fits your workstation or CI runner:</p>
+        <div class="code-block">
+          <div class="code-head"><span>Cargo / cargo-binstall / Release Binary / GHCR</span><button class="copy-btn" type="button">Copy</button></div>
+          <pre># Install from GitHub via Cargo (MSRV 1.95.0)
+cargo install --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli
+
+# Or download pre-built Linux binary via cargo-binstall
+cargo binstall --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli
+
+# Or pull the non-root container from GHCR
+docker run --rm -v "$PWD:/workspace" ghcr.io/david-engelmann/lakeflow-local:v0.2.0 \
+  validate --path . --target prod --format text
+
+# Or fetch the Linux tarball directly with SHA-256 verification
+VER=v0.2.0
+BASE="https://github.com/david-engelmann/lakeflow-local/releases/download/${VER}"
+curl -fsSLO "${BASE}/lakeflow-local-${VER}-x86_64-unknown-linux-gnu.tar.gz"
+curl -fsSLO "${BASE}/lakeflow-local-${VER}-x86_64-unknown-linux-gnu.tar.gz.sha256"
+shasum -a 256 -c "lakeflow-local-${VER}-x86_64-unknown-linux-gnu.tar.gz.sha256"
+tar -xzf "lakeflow-local-${VER}-x86_64-unknown-linux-gnu.tar.gz"</pre>
+        </div>
+      </section>
+
+      <section id="quickstart">
+        <h2>60-Second Quickstart</h2>
+        <p>Scaffold a passing medallion pipeline or run directly against the bundled examples:</p>
+        <div class="code-block">
+          <div class="code-head"><span>bash</span><button class="copy-btn" type="button">Copy</button></div>
+          <pre># Scaffold a passing Bronze -> Silver -> Gold project + GitHub Actions workflow
+lakeflow-local init --out ./my-pipeline
+
+# Validate with strict warning enforcement
+lakeflow-local validate --path ./my-pipeline --target prod --format text --fail-on warning
+
+# Run offline DataFusion dry-run + Auto-CDC SCD2 simulation
+lakeflow-local test --path ./my-pipeline --fixtures fixtures --format text --fail-on error
+
+# Compare resolved dev vs prod targets
+lakeflow-local plan --path ./my-pipeline --target dev --compare prod --format text
+
+# Emit Mermaid DAG for docs or PR summaries
+lakeflow-local graph --path ./my-pipeline --format mermaid</pre>
+        </div>
+      </section>
+
+      <section id="cli">
+        <h2>CLI Reference &amp; Exit Codes</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>Purpose</th><th>Key Flags</th></tr></thead>
+            <tbody>
+              <tr><td><code>validate</code></td><td>Validate <code>databricks.yml</code>, SQL/Pipe/Python DAGs, expectations, Auto-CDC, and secrets</td><td><code>--path</code>, <code>--target</code>, <code>--config</code>, <code>--format {text,json,sarif,markdown}</code>, <code>--fail-on {warning,error}</code>, <code>--var K=V</code></td></tr>
+              <tr><td><code>graph</code></td><td>Emit the resolved pipeline dependency DAG</td><td><code>--path</code>, <code>--target</code>, <code>--format {mermaid,dot,json}</code></td></tr>
+              <tr><td><code>test</code></td><td>Run offline DataFusion dry-runs &amp; Auto-CDC SCD1/2 simulation</td><td><code>--path</code>, <code>--fixtures</code>, <code>--target</code>, <code>--format {text,json,sarif}</code>, <code>--fail-on</code></td></tr>
+              <tr><td><code>plan</code></td><td>Emit canonical secret-scrubbed bundle plan or target diff</td><td><code>--path</code>, <code>--target</code>, <code>--compare &lt;TARGET&gt;</code>, <code>--format {text,json}</code>, <code>--var K=V</code></td></tr>
+              <tr><td><code>lsp</code></td><td>Run zero-dependency JSON-RPC 2.0 / LSP 3.17 server over stdio</td><td><em>(no flags; reads/writes stdio)</em></td></tr>
+              <tr><td><code>init</code></td><td>Scaffold a passing medallion project with fixtures &amp; CI workflow</td><td><code>--out &lt;DIR&gt;</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Exit Code</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>0</code></td><td>Clean &mdash; zero blocking findings under <code>--fail-on</code></td></tr>
+              <tr><td><code>1</code></td><td>Runtime or I/O error (unreadable path, invalid TOML policy, etc.)</td></tr>
+              <tr><td><code>2</code></td><td>Invalid CLI invocation / unknown flag</td></tr>
+              <tr><td><code>3</code></td><td>Policy or validation failure matching <code>--fail-on</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="policy">
+        <h2>Policy (<code>.lakeflow.toml</code>) &amp; Inline Ignores</h2>
+        <p>Place <code>.lakeflow.toml</code> at your bundle root (auto-loaded) or pass <code>--config &lt;path&gt;</code> to disable noisy rules, promote warnings to blocking errors, or customize gold/PII expectation checks (<code>LF203</code>).</p>
+        <div class="code-block">
+          <div class="code-head"><span>.lakeflow.toml</span><button class="copy-btn" type="button">Copy</button></div>
+          <pre>[rules]
+# Suppress specific stable rule IDs
+disable = ["LF104"]
+
+# Override default severities ("note" | "warning" | "error")
+[rules.severity_overrides]
+LF203 = "error"
+LF402 = "warning"
+
+[expectations]
+require_fail_on_gold = true
+gold_prefixes = ["gold_", "mart_"]
+gold_suffixes = ["_gold"]
+pii_properties = ["pii", "contains_pii"]</pre>
+        </div>
+        <h3>Inline Ignore Directives</h3>
+        <p>Suppress individual findings on the same line or the next line in SQL (<code>--</code>), Python (<code>#</code>), and YAML (<code>#</code>). Pass comma-separated rule IDs or <code>*</code>:</p>
+        <div class="code-block">
+          <div class="code-head"><span>SQL / Python / YAML</span><button class="copy-btn" type="button">Copy</button></div>
+          <pre>-- lakeflow:ignore-next-line LF102, LF104
+CREATE OR REFRESH TEMPORARY VIEW scratch_view AS
+SELECT * FROM LIVE.external_staging;
+
+SELECT 1 AS ok; -- lakeflow:ignore LF402
+
+# In Python:
+# lakeflow:ignore-next-line LF203
+@dp.materialized_view(name="gold_preview")
+def gold_preview(): ...
+
+# In YAML:
+# lakeflow:ignore-next-line *
+api_token: "placeholder"</pre>
+        </div>
+        <div class="callout">See the searchable <a class="link" href="rules.html">Rule Catalog (39 rules)</a> to copy ready-made <code>.lakeflow.toml</code> snippets for any rule ID.</div>
+      </section>
+
+      <section id="dryrun">
+        <h2>DataFusion Dry-Runs &amp; Auto-CDC SCD1/2</h2>
+        <p><code>lakeflow-local test</code> executes your pipeline locally using DataFusion <code>55</code> and <code>deltalake-core</code> <code>1.1.5</code> with zero cloud storage required:</p>
+        <ul>
+          <li>Loads <strong>Parquet</strong>, <strong>CSV</strong> (header), <strong>JSON/JSONL/NDJSON</strong>, and local <strong>Delta Lake</strong> tables (<code>_delta_log/</code>) from <code>--fixtures</code>.</li>
+          <li>Maps 3-part Unity Catalog references (e.g. <code>catalog.raw.raw_orders</code>) cleanly onto matching fixture filenames (<code>raw_orders.csv</code>).</li>
+          <li>Lowers Databricks Pipe Syntax (<code>|&gt;</code>) to DataFusion SQL via <code>pipesql-core 0.2.2</code>.</li>
+          <li>Evaluates <code>expect</code> (<code>LF212</code>), <code>expect_or_drop</code> (<code>LF211</code>, filtering rows downstream), and <code>expect_or_fail</code> (<code>LF210</code>).</li>
+          <li>Simulates <strong>Auto-CDC SCD Type 1</strong> (<code>ROW_NUMBER()</code> deduplication) and <strong>SCD Type 2</strong> (<code>__START_AT</code> / <code>__END_AT</code> windowing via <code>LEAD()</code>).</li>
+        </ul>
+      </section>
+
+      <section id="actions">
+        <h2>GitHub Actions &amp; SARIF 2.1.0</h2>
+        <p>Use the composite action at the root of the repository to gate every pull request and upload secret-scrubbed OASIS SARIF 2.1.0 findings to GitHub Code Scanning:</p>
+        <div class="code-block">
+          <div class="code-head"><span>.github/workflows/lakeflow.yml</span><button class="copy-btn" type="button">Copy</button></div>
+          <pre>name: Lakeflow Validation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: david-engelmann/lakeflow-local@v0.2.0
+        with:
+          path: .
+          target: prod
+          fail-on: error
+          config: .lakeflow.toml
+          sarif-file: results.sarif
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: results.sarif</pre>
+        </div>
+        <div class="callout or">All emitted formats (text, JSON, Markdown, SARIF) automatically scrub Databricks tokens, AWS keys, Bearer JWTs, and real workspace hosts before printing.</div>
+      </section>
+
+      <section id="lsp">
+        <h2>Editor LSP Integration</h2>
+        <p><code>lakeflow-local lsp</code> speaks zero-dependency JSON-RPC 2.0 / LSP 3.17 over stdio. It publishes live diagnostics on open/change/save for <code>.sql</code>, <code>.py</code>, and <code>databricks.yml</code> files and serves Markdown hover docs when your cursor rests on any <code>LFxxx</code> rule ID.</p>
+        <h3>Helix (<code>~/.config/helix/languages.toml</code>)</h3>
+        <div class="code-block">
+          <div class="code-head"><span>toml</span><button class="copy-btn" type="button">Copy</button></div>
+          <pre>[language-server.lakeflow-local]
+command = "lakeflow-local"
+args = ["lsp"]
+
+[[language]]
+name = "sql"
+language-servers = ["lakeflow-local"]</pre>
+        </div>
+        <h3>Neovim (<code>nvim-lspconfig</code>)</h3>
+        <div class="code-block">
+          <div class="code-head"><span>lua</span><button class="copy-btn" type="button">Copy</button></div>
+          <pre>vim.lsp.config("lakeflow_local", {
+  cmd = { "lakeflow-local", "lsp" },
+  filetypes = { "sql", "python", "yaml" },
+  root_markers = { "databricks.yml", "databricks.yaml", ".git" },
+})
+vim.lsp.enable("lakeflow_local")</pre>
+        </div>
+      </section>
+
+      <section id="deploying">
+        <h2>Deploying &amp; Releasing</h2>
+        <p>Maintainer deployment workflows are automated and documented in <a class="link" href="https://github.com/david-engelmann/lakeflow-local/blob/main/docs/DEPLOYING.md"><code>docs/DEPLOYING.md</code></a>:</p>
+        <ul>
+          <li><code>./scripts/release-check.sh</code> verifies version parity, site assets, formatting, Clippy, tests, rustdoc, and <code>cargo-deny</code> offline before tagging.</li>
+          <li>Pushing a <code>v*</code> tag runs <code>release.yml</code> to build Linux artifacts + SHA-256, publish GHCR container images (<code>:vX.Y.Z</code> and <code>:latest</code>), and create the GitHub Release.</li>
+          <li><code>crates.io</code> publishing is pre-wired with OIDC Trusted Publishing and safely gated behind <code>CRATES_IO_BOOTSTRAP</code> / <code>CRATES_IO_ENABLED</code>.</li>
+          <li>Advisory macOS binaries (<code>aarch64-apple-darwin</code> and <code>x86_64-apple-darwin</code>) build via <code>workflow_dispatch</code> in <code>release-macos.yml</code>.</li>
+        </ul>
+      </section>
+    </article>
+  </div>
+
+  <footer>Not affiliated with or endorsed by Databricks. &middot; MIT License &middot; <a href="index.html" style="color:var(--teal);">lakeflow-local</a> &middot; <a href="https://localhouse.dev" style="color:var(--teal);">localhouse.dev</a></footer>
+
+  <script>
+    document.querySelectorAll(".code-block").forEach((block) => {
+      const btn = block.querySelector(".copy-btn");
+      const pre = block.querySelector("pre");
+      if (!btn || !pre) return;
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(pre.textContent || "");
+          btn.textContent = "Copied!";
+          btn.classList.add("copied");
+          setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1400);
+        } catch (_) {
+          btn.textContent = "Select";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

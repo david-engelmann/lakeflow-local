@@ -3,122 +3,136 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Interactive Playground — lakeflow-local</title>
-  <meta name="description" content="Client-side browser simulation of lakeflow-local: edit databricks.yml, SQL/Pipe pipelines, and @dp Python to inspect diagnostics, SARIF 2.1.0, PR Markdown, DAG SVG, and dry-run counters." />
+  <title>Interactive Playground — lakeflow-local v0.2.0</title>
+  <meta name="description" content="Client-side browser simulation of lakeflow-local v0.2.0: edit databricks.yml, SQL/Pipe pipelines, @dp Python, and .lakeflow.toml to inspect diagnostics, SARIF 2.1.0, PR Markdown, topological SVG DAG, and SCD2 dry-run counters." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <meta property="og:title" content="Interactive Playground — lakeflow-local v0.2.0" />
+  <meta property="og:description" content="Test databricks.yml, Pipe SQL, @dp Python, .lakeflow.toml policy, inline ignores, and Auto-CDC SCD2 live in the browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://david-engelmann.github.io/lakeflow-local/demo.html" />
+  <meta property="og:image" content="https://david-engelmann.github.io/lakeflow-local/assets/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://david-engelmann.github.io/lakeflow-local/assets/og-card.png" />
   <style>
     :root {
-      --bg: #09090b;
-      --panel: #121318;
-      --panel-alt: #181920;
-      --border: rgba(255, 255, 255, 0.09);
-      --code: #0b0c10;
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --dim: #71717a;
-      --accent: #f97316;
-      --accent-soft: rgba(249, 115, 22, 0.14);
-      --teal: #10b981;
-      --ok: #34d399;
-      --warn: #fbbf24;
-      --err: #f87171;
+      --bg: #09090b; --panel: #121318; --panel-alt: #181920;
+      --border: rgba(255,255,255,0.09); --border-hi: rgba(255,255,255,0.16);
+      --code: #0a0b0f; --text: #fafafa; --muted: #a1a1aa; --dim: #71717a;
+      --accent: #f97316; --accent-soft: rgba(249,115,22,0.14);
+      --teal: #10b981; --ok: #34d399; --warn: #fbbf24; --err: #f87171;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
-      line-height: 1.45; min-height: 100vh;
+      line-height: 1.45; min-height: 100vh; overflow-x: hidden;
     }
     code, pre, textarea, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
 
     .sim-banner {
-      background: linear-gradient(90deg, rgba(249, 115, 22, 0.16), rgba(16, 185, 129, 0.14));
-      border-bottom: 1px solid rgba(249, 115, 22, 0.3);
-      padding: 8px 20px; font-size: 0.82rem;
+      background: linear-gradient(90deg, rgba(249,115,22,0.14), rgba(16,185,129,0.13));
+      border-bottom: 1px solid rgba(249,115,22,0.28);
+      padding: 8px 20px; font-size: 0.8rem;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
     .sim-banner strong { color: #ffedd5; }
     .sim-banner a {
-      color: #6ee7b7; text-decoration: none; font-weight: 600;
-      border: 1px solid rgba(16, 185, 129, 0.35); padding: 3px 10px; border-radius: 6px;
-      background: rgba(18, 19, 24, 0.85);
+      color: #6ee7b7; text-decoration: none; font-weight: 650;
+      border: 1px solid rgba(16,185,129,0.35); padding: 3px 10px; border-radius: 6px;
+      background: rgba(18,19,24,0.85); white-space: nowrap;
     }
 
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 13px 22px; background: var(--panel); border-bottom: 1px solid var(--border);
-      position: sticky; top: 0; z-index: 20;
+      padding: 12px 22px; background: rgba(18,19,24,0.94); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px);
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.02rem; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1rem; white-space: nowrap; }
     .badge {
-      background: var(--accent); color: #fff; font-family: "SF Mono", Menlo, monospace;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff; font-family: "SF Mono", Menlo, monospace;
       font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    .ver-pill {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.7rem; font-weight: 700;
+      color: #6ee7b7; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3);
+      padding: 2px 8px; border-radius: 999px;
     }
     .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
       border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted);
     }
-    .pill.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
-    .pill.err { color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
+    .pill.ok { color: var(--ok); border-color: rgba(52,211,153,0.35); }
+    .pill.err { color: var(--err); border-color: rgba(248,113,113,0.35); }
     .head-link {
-      color: var(--muted); text-decoration: none; font-size: 0.8rem; font-weight: 600;
-      border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px;
+      color: var(--muted); text-decoration: none; font-size: 0.79rem; font-weight: 600;
+      border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px; white-space: nowrap;
     }
-    .head-link:hover { color: #fff; border-color: var(--muted); }
+    .head-link:hover { color: #fff; border-color: var(--border-hi); }
 
-    main { max-width: 1460px; margin: 0 auto; padding: 18px 22px 36px; display: grid; gap: 16px; }
+    main { max-width: 1480px; margin: 0 auto; padding: 16px 22px 34px; display: grid; gap: 14px; }
 
     .preset-bar {
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 10px 14px;
     }
-    .preset-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .preset-label { font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; margin-right: 4px; }
+    .preset-group { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .preset-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 700; margin-right: 4px; }
     button {
       cursor: pointer; border: 1px solid var(--border); border-radius: 7px;
-      background: var(--panel-alt); color: var(--text); font-size: 0.82rem; font-weight: 600;
-      padding: 7px 12px; transition: 0.14s ease;
+      background: var(--panel-alt); color: var(--text); font-size: 0.8rem; font-weight: 620;
+      padding: 6px 11px; transition: 0.14s ease;
     }
-    button:hover { border-color: var(--muted); }
+    button:hover { border-color: var(--border-hi); }
     button.preset.active { border-color: var(--accent); background: var(--accent-soft); color: #ffedd5; }
     button.run-btn {
       background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-      border-color: #fb923c; color: #fff; font-weight: 700; padding: 8px 16px;
+      border-color: #fb923c; color: #fff; font-weight: 700; padding: 7px 15px;
     }
+    .kbd { font-size: 0.69rem; opacity: 0.82; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(0,0,0,0.22); }
 
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
-    .kpi-l { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .kpi-v { font-size: 1.55rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; }
+    .kpi-l { font-size: 0.69rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+    .kpi-v { font-size: 1.5rem; font-weight: 820; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .kpi-v.ok { color: var(--ok); } .kpi-v.warn { color: var(--warn); } .kpi-v.err { color: var(--err); }
 
-    .workspace { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; }
-    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+    .workspace { display: grid; grid-template-columns: 1fr 1.18fr; gap: 14px; }
+    @media (max-width: 1020px) { .workspace { grid-template-columns: 1fr; } }
 
     .pane {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-      display: flex; flex-direction: column; overflow: hidden; min-height: 500px;
+      background: var(--panel); border: 1px solid var(--border-hi); border-radius: 12px;
+      display: flex; flex-direction: column; overflow: hidden; min-height: 520px;
     }
     .tab-bar {
-      display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: #0e0f14;
+      display: flex; flex-wrap: nowrap; overflow-x: auto; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); background: #0e0f14; scrollbar-width: none;
     }
+    .tab-bar::-webkit-scrollbar { display: none; }
+    .tab-group { display: flex; flex-wrap: nowrap; }
     .tab-btn {
       border: none; border-radius: 0; background: transparent; color: var(--muted);
-      padding: 10px 14px; font-size: 0.8rem; font-weight: 600; border-bottom: 2px solid transparent;
+      padding: 10px 13px; font-size: 0.78rem; font-weight: 620; white-space: nowrap;
+      border-bottom: 2px solid transparent;
     }
-    .tab-btn.active { color: #fafafa; border-bottom-color: var(--accent); background: rgba(249, 115, 22, 0.08); }
-    .out-tab.active { border-bottom-color: var(--teal); background: rgba(16, 185, 129, 0.08); }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: #fafafa; border-bottom-color: var(--accent); background: rgba(249,115,22,0.08); }
+    .out-tab.active { border-bottom-color: var(--teal); background: rgba(16,185,129,0.08); }
+    .out-tools { display: flex; gap: 6px; padding: 6px 10px; flex-shrink: 0; }
+    .tool-btn { padding: 4px 9px; font-size: 0.72rem; border-radius: 6px; background: var(--panel-alt); }
+    .tool-btn:hover { border-color: var(--teal); color: #6ee7b7; }
 
     textarea#editor {
       flex: 1; width: 100%; border: none; outline: none; resize: none;
       background: var(--code); color: #e4e4e7; padding: 14px 16px;
-      font-size: 0.82rem; line-height: 1.55; min-height: 455px;
+      font-size: 0.81rem; line-height: 1.56; min-height: 472px;
     }
     .out-body {
       flex: 1; background: var(--code); padding: 14px 16px; overflow: auto; max-height: 540px;
     }
-    .out-body pre { font-size: 0.79rem; line-height: 1.5; color: #d4d4d8; white-space: pre-wrap; word-break: break-word; }
+    .out-body pre { font-size: 0.79rem; line-height: 1.52; color: #d4d4d8; white-space: pre-wrap; word-break: break-word; }
 
     .diag-item {
       border: 1px solid var(--border); background: var(--panel); border-radius: 9px;
@@ -127,31 +141,40 @@
     .diag-item.error { border-left: 3px solid var(--err); }
     .diag-item.warning { border-left: 3px solid var(--warn); }
     .diag-item.note { border-left: 3px solid var(--teal); }
-    .diag-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; font-size: 0.78rem; }
-    .sev { font-family: "SF Mono", Menlo, monospace; font-weight: 700; text-transform: uppercase; font-size: 0.7rem; padding: 2px 7px; border-radius: 5px; }
-    .sev.error { color: var(--err); background: rgba(248, 113, 113, 0.14); }
-    .sev.warning { color: var(--warn); background: rgba(251, 191, 36, 0.14); }
-    .sev.note { color: var(--ok); background: rgba(16, 185, 129, 0.14); }
+    .diag-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; font-size: 0.77rem; }
+    .sev { font-family: "SF Mono", Menlo, monospace; font-weight: 700; text-transform: uppercase; font-size: 0.69rem; padding: 2px 7px; border-radius: 5px; }
+    .sev.error { color: var(--err); background: rgba(248,113,113,0.14); }
+    .sev.warning { color: var(--warn); background: rgba(251,191,36,0.14); }
+    .sev.note { color: var(--ok); background: rgba(16,185,129,0.14); }
     .rule-id { font-family: "SF Mono", Menlo, monospace; color: #fdba74; font-weight: 700; }
     .loc { font-family: "SF Mono", Menlo, monospace; color: var(--dim); }
-    .diag-msg { font-size: 0.85rem; color: #e4e4e7; }
+    .diag-msg { font-size: 0.84rem; color: #e4e4e7; }
 
     .dry-card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
       padding: 12px 14px; margin-bottom: 10px;
     }
-    .dry-title { display: flex; justify-content: space-between; font-weight: 700; font-size: 0.88rem; margin-bottom: 6px; }
-    .metric-row { font-family: "SF Mono", Menlo, monospace; font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .dry-title { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 0.86rem; margin-bottom: 6px; }
+    .metric-row { font-family: "SF Mono", Menlo, monospace; font-size: 0.77rem; color: var(--muted); margin-top: 4px; }
     .m-pass { color: var(--ok); font-weight: 700; }
     .m-drop { color: var(--warn); font-weight: 700; }
     .m-fail { color: var(--err); font-weight: 700; }
+    .scd-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-family: "SF Mono", Menlo, monospace; font-size: 0.73rem; }
+    .scd-table th, .scd-table td { padding: 5px 8px; border: 1px solid var(--border); text-align: left; }
+    .scd-table th { background: #171820; color: var(--muted); }
 
-    footer { text-align: center; font-size: 0.78rem; color: var(--dim); padding-top: 4px; }
+    .dag-legend {
+      display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px;
+      font-size: 0.74rem; color: var(--muted); font-family: "SF Mono", Menlo, monospace;
+    }
+    .lg-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+    footer { text-align: center; font-size: 0.78rem; color: var(--dim); padding-top: 6px; }
   </style>
 </head>
 <body>
   <div class="sim-banner">
-    <span><strong>Client-Side Browser Simulation</strong> &mdash; runs a subset of <code>lakeflow-local</code> rules in JavaScript. For full <code>pipesql-core</code>, <code>serde-saphyr</code>, DataFusion &amp; Delta Lake execution, install the native Rust CLI.</span>
+    <span><strong>Client-Side Browser Simulation</strong> &mdash; runs a subset of <code>lakeflow-local</code> rules, <code>.lakeflow.toml</code> policy, inline ignores &amp; <code>LF107</code> in JavaScript. For full <code>pipesql-core</code>, DataFusion &amp; Delta Lake execution, install the Rust CLI.</span>
     <a href="index.html">&larr; Back to Product Site</a>
   </div>
 
@@ -159,9 +182,12 @@
     <div class="brand">
       <span class="badge">LF</span>
       <span>lakeflow-local Playground</span>
+      <span class="ver-pill">v0.2.0</span>
     </div>
     <div class="head-right">
       <span id="exit-pill" class="pill ok">EXIT 0 &middot; PASS</span>
+      <a class="head-link" href="docs.html">Docs</a>
+      <a class="head-link" href="rules.html">Rules</a>
       <a class="head-link" href="https://github.com/david-engelmann/lakeflow-local">GitHub</a>
     </div>
   </header>
@@ -170,11 +196,12 @@
     <div class="preset-bar">
       <div class="preset-group">
         <span class="preset-label">Presets</span>
-        <button class="preset active" data-preset="passing">Passing Medallion</button>
-        <button class="preset" data-preset="broken">Broken PR (Cycle + CDC + Pipe + Secret)</button>
-        <button class="preset" data-preset="policy">Gold PII &amp; Contradictions</button>
+        <button class="preset active" data-preset="passing" type="button">Passing Medallion</button>
+        <button class="preset" data-preset="broken" type="button">Broken PR (Cycle + CDC + Pipe + Secret)</button>
+        <button class="preset" data-preset="policy" type="button">Gold PII &amp; Contradictions</button>
+        <button class="preset" data-preset="v02" type="button">v0.2.0 Policy, LF107 &amp; SCD2</button>
       </div>
-      <button class="run-btn" id="run-btn" type="button">&#9654; Run Validate + Dry-Run</button>
+      <button class="run-btn" id="run-btn" type="button">&#9654; Run Validate + Dry-Run<span class="kbd">&#8984;/Ctrl+&#9166;</span></button>
     </div>
 
     <div class="kpis">
@@ -188,20 +215,29 @@
     <div class="workspace">
       <div class="pane">
         <div class="tab-bar">
-          <button class="tab-btn active" data-file="bundle">databricks.yml</button>
-          <button class="tab-btn" data-file="sql">src/pipeline.sql</button>
-          <button class="tab-btn" data-file="py">src/pipeline.py</button>
+          <div class="tab-group">
+            <button class="tab-btn active" data-file="bundle" type="button">databricks.yml</button>
+            <button class="tab-btn" data-file="sql" type="button">src/pipeline.sql</button>
+            <button class="tab-btn" data-file="py" type="button">src/pipeline.py</button>
+            <button class="tab-btn" data-file="policy" type="button">.lakeflow.toml</button>
+          </div>
         </div>
         <textarea id="editor" spellcheck="false"></textarea>
       </div>
 
       <div class="pane">
         <div class="tab-bar">
-          <button class="tab-btn out-tab active" data-out="diagnostics">Diagnostics</button>
-          <button class="tab-btn out-tab" data-out="sarif">SARIF 2.1.0</button>
-          <button class="tab-btn out-tab" data-out="markdown">PR Markdown</button>
-          <button class="tab-btn out-tab" data-out="dag">Interactive DAG</button>
-          <button class="tab-btn out-tab" data-out="dryrun">DataFusion Dry-Run</button>
+          <div class="tab-group">
+            <button class="tab-btn out-tab active" data-out="diagnostics" type="button">Diagnostics</button>
+            <button class="tab-btn out-tab" data-out="sarif" type="button">SARIF 2.1.0</button>
+            <button class="tab-btn out-tab" data-out="markdown" type="button">PR Markdown</button>
+            <button class="tab-btn out-tab" data-out="dag" type="button">Interactive DAG</button>
+            <button class="tab-btn out-tab" data-out="dryrun" type="button">DataFusion Dry-Run</button>
+          </div>
+          <div class="out-tools">
+            <button class="tool-btn" id="copy-out-btn" type="button">Copy Output</button>
+            <button class="tool-btn" id="dl-sarif-btn" type="button">Download .sarif</button>
+          </div>
         </div>
         <div class="out-body" id="output"></div>
       </div>
@@ -215,17 +251,26 @@
       passing: {
         bundle: `bundle:\n  name: lakeflow_medallion_example\n\nvariables:\n  catalog:\n    default: main\n  schema:\n    default: orders_prod\n\ntargets:\n  prod:\n    mode: production\n    default: true\n\nresources:\n  pipelines:\n    medallion_orders:\n      name: "[prod] medallion_orders"\n      catalog: \${var.catalog}\n      schema: \${var.schema}\n      libraries:\n        - file:\n            path: src/pipeline.sql\n        - file:\n            path: src/pipeline.py\n  jobs:\n    run_medallion:\n      schedule:\n        quartz_cron_expression: "0 0 * * * ?"\n`,
         sql: `CREATE OR REFRESH STREAMING TABLE bronze_orders\nTBLPROPERTIES ('layer' = 'bronze')\nAS\nSELECT order_id, customer_id, amount, status\nFROM catalog.raw.raw_orders;\n\nCREATE OR REFRESH MATERIALIZED VIEW silver_orders (\n  CONSTRAINT valid_order_id EXPECT (order_id IS NOT NULL) ON VIOLATION FAIL UPDATE,\n  CONSTRAINT positive_amount EXPECT (amount > 0) ON VIOLATION DROP ROW\n)\nTBLPROPERTIES ('layer' = 'silver')\nAS\nFROM LIVE.bronze_orders\n|> WHERE status IN ('PAID', 'SHIPPED')\n|> SELECT order_id, customer_id, amount, status;\n\nCREATE OR REFRESH MATERIALIZED VIEW gold_daily_revenue (\n  CONSTRAINT non_negative_revenue EXPECT (total_revenue >= 0) ON VIOLATION FAIL UPDATE\n)\nTBLPROPERTIES ('layer' = 'gold')\nAS\nSELECT customer_id, SUM(amount) AS total_revenue\nFROM LIVE.silver_orders\nGROUP BY customer_id;\n`,
-        py: `from pyspark import pipelines as dp\n\n@dp.table(name="bronze_customers", table_properties={"layer": "bronze"})\ndef bronze_customers():\n    return spark.readStream.table("catalog.raw.customers")\n\ndp.create_streaming_table(\n    name="dim_customers",\n    table_properties={"layer": "silver", "pii": "true"},\n)\n\ndp.create_auto_cdc_flow(\n    target="dim_customers",\n    source="bronze_customers",\n    keys=["customer_id"],\n    sequence_by="updated_at",\n    stored_as_scd_type=2,\n)\n`
+        py: `from pyspark import pipelines as dp\n\n@dp.table(name="bronze_customers", table_properties={"layer": "bronze"})\ndef bronze_customers():\n    return spark.readStream.table("catalog.raw.customers")\n\ndp.create_streaming_table(\n    name="dim_customers",\n    table_properties={"layer": "silver", "pii": "true"},\n)\n\ndp.create_auto_cdc_flow(\n    target="dim_customers",\n    source="bronze_customers",\n    keys=["customer_id"],\n    sequence_by="updated_at",\n    stored_as_scd_type=2,\n)\n`,
+        policy: `# .lakeflow.toml — optional policy overrides\n[rules]\ndisable = []\n\n[rules.severity_overrides]\n\n[expectations]\nrequire_fail_on_gold = true\n`
       },
       broken: {
         bundle: `bundle:\n  name: broken_medallion_example\n\nvariables:\n  catalog:\n    default: main\n\nresources:\n  pipelines:\n    broken_pipe:\n      name: "\${var.missing_env} broken_orders"\n      catalog: \${var.catalog}\n      configuration:\n        api_token: "hardcoded-demo-value-do-not-use"\n  jobs:\n    nightly_refresh:\n      schedule:\n        quartz_cron_expression: "0 0 * * *"\n`,
         sql: `CREATE OR REFRESH MATERIALIZED VIEW cycle_a AS\nSELECT * FROM LIVE.cycle_b;\n\nCREATE OR REFRESH MATERIALIZED VIEW cycle_b AS\nSELECT * FROM LIVE.cycle_a;\n\nCREATE OR REFRESH MATERIALIZED VIEW bad_pipe AS\nFROM LIVE.missing_bronze\n|> RENAME amount AS total_amount;\n\nCREATE OR REFRESH MATERIALIZED VIEW gold_orders (\n  CONSTRAINT min_amt EXPECT (amount > 100) ON VIOLATION FAIL UPDATE,\n  CONSTRAINT max_amt EXPECT (amount < 10) ON VIOLATION DROP ROW\n)\nTBLPROPERTIES ('layer' = 'gold')\nAS\nSELECT order_id, amount FROM catalog.raw.raw_orders;\n\nAPPLY CHANGES INTO LIVE.unregistered_dim\nFROM STREAM(LIVE.missing_src)\nSTORED AS SCD TYPE 3;\n`,
-        py: `from pyspark import pipelines as dp\n\n# No additional Python datasets in this broken SQL example\n`
+        py: `from pyspark import pipelines as dp\n\n# No additional Python datasets in this broken SQL example\n`,
+        policy: `[rules]\ndisable = []\n\n[expectations]\nrequire_fail_on_gold = true\n`
       },
       policy: {
         bundle: `bundle:\n  name: pii_policy_check\n\nvariables:\n  catalog:\n    default: main\n\nresources:\n  pipelines:\n    customers_pipe:\n      name: "[prod] customers"\n      catalog: \${var.catalog}\n  jobs:\n    hourly:\n      schedule:\n        quartz_cron_expression: "0 0 * * * ?"\n`,
         sql: `CREATE OR REFRESH STREAMING TABLE bronze_profiles AS\nSELECT user_id, email, age FROM catalog.raw.profiles;\n\nCREATE OR REFRESH MATERIALIZED VIEW gold_customer_profiles (\n  CONSTRAINT min_age EXPECT (age > 18),\n  CONSTRAINT max_age EXPECT (age < 12)\n)\nTBLPROPERTIES ('layer' = 'gold', 'pii' = 'true')\nAS\nSELECT user_id, email, age FROM LIVE.bronze_profiles;\n`,
-        py: `from pyspark import pipelines as dp\n\n@dp.materialized_view(name="gold_pii_export", table_properties={"layer": "gold", "pii": "true"})\ndef gold_pii_export():\n    return dp.read("bronze_profiles")\n`
+        py: `from pyspark import pipelines as dp\n\n@dp.materialized_view(name="gold_pii_export", table_properties={"layer": "gold", "pii": "true"})\ndef gold_pii_export():\n    return dp.read("bronze_profiles")\n`,
+        policy: `[rules]\ndisable = []\n\n[rules.severity_overrides]\nLF203 = "warning"\n\n[expectations]\nrequire_fail_on_gold = true\n`
+      },
+      v02: {
+        bundle: `bundle:\n  name: v02_policy_lf107_scd2\n\nvariables:\n  catalog:\n    default: main\n\nresources:\n  pipelines:\n    analytics:\n      name: "[prod] analytics"\n      catalog: \${var.catalog}\n  jobs:\n    hourly:\n      schedule:\n        quartz_cron_expression: "0 0 * * * ?"\n`,
+        sql: `CREATE OR REFRESH STREAMING TABLE bronze_orders AS\nSELECT order_id, customer_id, amount FROM catalog.raw.raw_orders;\n\nCREATE OR REFRESH MATERIALIZED VIEW silver_orders (\n  CONSTRAINT valid_id EXPECT (order_id IS NOT NULL) ON VIOLATION FAIL UPDATE,\n  CONSTRAINT typo_col EXPECT (discount_amt >= 0) ON VIOLATION DROP ROW\n)\nTBLPROPERTIES ('layer' = 'silver')\nAS\nSELECT order_id, customer_id, amount FROM LIVE.bronze_orders;\n\n-- lakeflow:ignore-next-line LF102\nCREATE OR REFRESH TEMPORARY VIEW ignored_staging AS\nSELECT * FROM LIVE.external_staging_tmp;\n\nCREATE OR REFRESH MATERIALIZED VIEW gold_customer_summary\nTBLPROPERTIES ('layer' = 'gold')\nAS\nSELECT customer_id, SUM(amount) AS total_amount FROM LIVE.silver_orders GROUP BY customer_id;\n`,
+        py: `from pyspark import pipelines as dp\n\n@dp.table(name="bronze_customers", table_properties={"layer": "bronze"})\ndef bronze_customers():\n    return spark.readStream.table("catalog.raw.customers")\n\ndp.create_streaming_table(\n    name="dim_customers",\n    table_properties={"layer": "silver", "pii": "true"},\n)\n\ndp.create_auto_cdc_flow(\n    target="dim_customers",\n    source="bronze_customers",\n    keys=["customer_id"],\n    sequence_by="updated_at",\n    stored_as_scd_type=2,\n)\n`,
+        policy: `# Promote LF203 (gold missing expect_or_fail) to blocking error!\n# Try changing disable = ["LF107"] and re-running.\n[rules]\ndisable = []\n\n[rules.severity_overrides]\nLF203 = "error"\n\n[expectations]\nrequire_fail_on_gold = true\n`
       }
     };
 
@@ -235,6 +280,7 @@
       LF010: { name: "BundleHardcodedSecret", desc: "Hardcoded secret or sensitive key detected" },
       LF101: { name: "PipelineCycle", desc: "Dependency cycle detected in pipeline DAG" },
       LF102: { name: "PipelineMissingUpstream", desc: "Referenced upstream table or view is missing" },
+      LF107: { name: "ExpectationUnknownColumn", desc: "Expectation references column absent from explicit SELECT projection" },
       LF202: { name: "ExpectationContradiction", desc: "Contradictory expectations on dataset" },
       LF203: { name: "ExpectationMissingFailPolicy", desc: "Missing expect_or_fail on gold or PII dataset" },
       LF210: { name: "ExpectationFailViolation", desc: "Dry-run expect_or_fail violation" },
@@ -245,6 +291,11 @@
       LF303: { name: "AutoCdcMissingTargetStreamingTable", desc: "Auto-CDC target streaming table missing" },
       LF401: { name: "PipeSqlUnsupportedOperator", desc: "Pipe SQL operator unsupported in Databricks SQL" }
     };
+
+    const SQL_KEYWORDS = new Set([
+      "and", "or", "not", "is", "null", "true", "false", "in", "like", "between",
+      "case", "when", "then", "else", "end", "as", "cast", "try_cast", "coalesce", "len", "length"
+    ]);
 
     let state = structuredClone(PRESETS.passing);
     let activeFile = "bundle";
@@ -269,13 +320,84 @@
       return text.slice(0, Math.max(0, idx)).split("\n").length;
     }
 
-    function analyze(bundle, sql, py) {
+    function parsePolicy(tomlText) {
+      const disable = new Set();
+      const overrides = {};
+      let requireFailOnGold = true;
+      let section = "";
+      for (const raw of (tomlText || "").split("\n")) {
+        const line = raw.replace(/#.*$/, "").trim();
+        if (!line) continue;
+        const sec = line.match(/^\[([^\]]+)\]$/);
+        if (sec) { section = sec[1].trim(); continue; }
+        if (section === "rules") {
+          const dm = line.match(/^disable\s*=\s*\[([^\]]*)\]/);
+          if (dm) {
+            for (const m of dm[1].matchAll(/["']([^"']+)["']/g)) disable.add(m[1].toUpperCase());
+          }
+        } else if (section === "rules.severity_overrides") {
+          const om = line.match(/^([A-Za-z0-9_]+)\s*=\s*["'](note|warning|error)["']/i);
+          if (om) overrides[om[1].toUpperCase()] = om[2].toLowerCase();
+        } else if (section === "expectations") {
+          const fm = line.match(/^require_fail_on_gold\s*=\s*(true|false)/i);
+          if (fm) requireFailOnGold = fm[1].toLowerCase() === "true";
+        }
+      }
+      return { disable, overrides, requireFailOnGold };
+    }
+
+    function parseInlineIgnores(fileMap) {
+      const map = new Map();
+      const record = (file, line, spec) => {
+        const codes = spec.split(/[\s,]+/).filter((t) => t === "*" || /^LF\d+$/i.test(t)).map((t) => t.toUpperCase());
+        if (!codes.length) return;
+        const key = `${file}:${line}`;
+        if (!map.has(key)) map.set(key, new Set());
+        codes.forEach((c) => map.get(key).add(c));
+      };
+      for (const [file, text] of Object.entries(fileMap)) {
+        const lines = (text || "").split("\n");
+        lines.forEach((ln, idx) => {
+          const m = ln.match(/(?:--|#)\s*lakeflow:(ignore-next-line|ignore)\s+(.+)$/i);
+          if (!m) return;
+          const targetLine = m[1].toLowerCase() === "ignore-next-line" ? idx + 2 : idx + 1;
+          record(file, targetLine, m[2]);
+        });
+      }
+      return map;
+    }
+
+    function extractProjectedColumns(stmt) {
+      const m = stmt.match(/\bSELECT\s+([\s\S]+?)\s+\bFROM\b/i);
+      if (!m) return null;
+      const rawList = m[1].trim();
+      if (rawList.includes("*")) return null;
+      const cols = new Set();
+      for (const part of rawList.split(",")) {
+        const cleaned = part.trim();
+        if (!cleaned) continue;
+        const alias = cleaned.match(/\bAS\s+([A-Za-z_][A-Za-z0-9_]*)$/i);
+        if (alias) { cols.add(alias[1].toLowerCase()); continue; }
+        const tail = cleaned.match(/([A-Za-z_][A-Za-z0-9_]*)$/);
+        if (tail) cols.add(tail[1].toLowerCase());
+      }
+      return cols.size ? cols : null;
+    }
+
+    function analyze(bundle, sql, py, policyToml) {
       const t0 = performance.now();
+      const policy = parsePolicy(policyToml);
+      const ignores = parseInlineIgnores({
+        "databricks.yml": bundle,
+        "src/pipeline.sql": sql,
+        "src/pipeline.py": py
+      });
       const diags = [];
       const nodes = new Map();
       const edges = [];
+      const scdFlows = [];
 
-      // Bundle checks: declared vars
+      // Bundle checks
       const vars = new Set();
       const varSection = bundle.match(/variables:\s*\n((?:\s+.*\n?)*)/);
       if (varSection) {
@@ -302,12 +424,14 @@
         diags.push({ ruleId: "LF010", severity: "error", file: "databricks.yml", line: lineOf(bundle, m.index), message: "Hardcoded Databricks personal access token detected ([REDACTED_DATABRICKS_TOKEN])" });
       }
 
-      // Parse SQL datasets
+      // SQL datasets
       const stmts = sql.split(";");
       let offset = 0;
       const expectationsByDs = new Map();
       for (const raw of stmts) {
-        const stmtLine = lineOf(sql, offset);
+        const leadingCommentMatch = raw.match(/^(?:\s*(?:--[^\n]*\n)?)*/);
+        const startIdx = offset + (leadingCommentMatch ? leadingCommentMatch[0].length : 0);
+        const stmtLine = lineOf(sql, startIdx);
         offset += raw.length + 1;
         const s = raw.trim();
         if (!s) continue;
@@ -320,12 +444,10 @@
           const isGoldOrPii = name.startsWith("gold_") || /'layer'\s*=\s*'gold'/i.test(s) || /'pii'\s*=\s*'true'/i.test(s);
           nodes.set(name, { name, kind, isExternal: false, lang: "sql", file: "src/pipeline.sql", line: stmtLine });
 
-          // Pipe operator check
           for (const opMatch of s.matchAll(/\|>\s*(RENAME|DISTINCT)\b/gi)) {
             diags.push({ ruleId: "LF401", severity: "error", file: "src/pipeline.sql", line: stmtLine, message: `Pipe SQL operator '|> ${opMatch[1].toUpperCase()}' is not supported in 'databricks' dialect` });
           }
 
-          // Refs
           for (const rm of s.matchAll(/\b(?:FROM|JOIN)\s+(?:STREAM\s*\(\s*)?([A-Za-z0-9_.]+)/gi)) {
             const refRaw = rm[1];
             if (refRaw.toUpperCase().startsWith("LIVE.")) {
@@ -338,7 +460,6 @@
             }
           }
 
-          // Expectations
           const exps = [];
           for (const em of s.matchAll(/CONSTRAINT\s+([A-Za-z0-9_]+)\s+EXPECT\s*\(([^)]+)\)(?:\s+ON\s+VIOLATION\s+(DROP\s+ROW|FAIL\s+UPDATE|RETAIN))?/gi)) {
             const actRaw = (em[3] || "").toUpperCase();
@@ -347,7 +468,21 @@
           }
           expectationsByDs.set(name, exps);
 
-          // Simple numeric contradiction check (col > a vs col < b where a >= b)
+          // LF107 explicit SELECT column contract check
+          const proj = extractProjectedColumns(s);
+          if (proj) {
+            for (const ex of exps) {
+              const noStrings = ex.expr.replace(/'[^']*'/g, " ");
+              const refs = noStrings.match(/\b[A-Za-z_][A-Za-z0-9_]*\b/g) || [];
+              for (const tok of refs) {
+                const low = tok.toLowerCase();
+                if (SQL_KEYWORDS.has(low) || proj.has(low)) continue;
+                diags.push({ ruleId: "LF107", severity: "warning", file: "src/pipeline.sql", line: ex.line, message: `Expectation '${ex.name}' on '${name}' references column '${tok}' absent from explicit SELECT projection` });
+              }
+            }
+          }
+
+          // Numeric contradiction check
           const bounds = [];
           for (const ex of exps) {
             const bm = ex.expr.match(/^\s*([a-z_][a-z0-9_]*)\s*(>|<|>=|<=)\s*(-?\d+(?:\.\d+)?)\s*$/i);
@@ -362,12 +497,11 @@
               }
             }
           }
-          if (isGoldOrPii && !exps.some((e) => e.action === "expect_or_fail")) {
+          if (policy.requireFailOnGold && isGoldOrPii && !exps.some((e) => e.action === "expect_or_fail")) {
             diags.push({ ruleId: "LF203", severity: "warning", file: "src/pipeline.sql", line: stmtLine, message: `Gold/PII dataset '${name}' has no expect_or_fail / ON VIOLATION FAIL UPDATE constraint` });
           }
         }
 
-        // Auto-CDC SQL
         const cdc = s.match(/APPLY\s+CHANGES\s+INTO\s+([A-Za-z0-9_.]+)/i);
         if (cdc) {
           const target = cdc[1].replace(/^LIVE\./i, "").toLowerCase();
@@ -376,22 +510,16 @@
           if (!nodes.has(target) || nodes.get(target).kind !== "streaming_table") {
             diags.push({ ruleId: "LF303", severity: "error", file: "src/pipeline.sql", line: stmtLine, message: `Auto-CDC target streaming table '${target}' is not declared` });
           }
-          if (!/KEYS\s*\(/i.test(s)) {
-            diags.push({ ruleId: "LF300", severity: "error", file: "src/pipeline.sql", line: stmtLine, message: `Auto-CDC flow for '${target}' is missing required 'keys'` });
-          }
-          if (!/SEQUENCE\s+BY\s+/i.test(s)) {
-            diags.push({ ruleId: "LF301", severity: "error", file: "src/pipeline.sql", line: stmtLine, message: `Auto-CDC flow for '${target}' is missing required 'sequence_by'` });
-          }
+          if (!/KEYS\s*\(/i.test(s)) diags.push({ ruleId: "LF300", severity: "error", file: "src/pipeline.sql", line: stmtLine, message: `Auto-CDC flow for '${target}' is missing required 'keys'` });
+          if (!/SEQUENCE\s+BY\s+/i.test(s)) diags.push({ ruleId: "LF301", severity: "error", file: "src/pipeline.sql", line: stmtLine, message: `Auto-CDC flow for '${target}' is missing required 'sequence_by'` });
           if (scdMatch && scdMatch[1] !== "1" && scdMatch[1] !== "2") {
             diags.push({ ruleId: "LF302", severity: "error", file: "src/pipeline.sql", line: stmtLine, message: `Auto-CDC flow for '${target}' has invalid stored_as_scd_type '${scdMatch[1]}' (expected 1 or 2)` });
           }
-          if (srcMatch) {
-            edges.push({ from: srcMatch[1].replace(/^LIVE\./i, "").toLowerCase(), to: target, label: scdMatch ? `CDC SCD${scdMatch[1]}` : "CDC", inCycle: false });
-          }
+          if (srcMatch) edges.push({ from: srcMatch[1].replace(/^LIVE\./i, "").toLowerCase(), to: target, label: scdMatch ? `CDC SCD${scdMatch[1]}` : "CDC", inCycle: false });
         }
       }
 
-      // Parse Python @dp / @dlt
+      // Python @dp / @dlt
       for (const m of py.matchAll(/@(?:dp|dlt)\.(table|materialized_view)\(([^)]*)\)/g)) {
         const line = lineOf(py, m.index);
         const nm = m[2].match(/name\s*=\s*"([^"]+)"/);
@@ -399,7 +527,7 @@
           const name = nm[1].toLowerCase();
           const kind = m[1] === "table" ? "streaming_table" : "materialized_view";
           nodes.set(name, { name, kind, isExternal: false, lang: "py", file: "src/pipeline.py", line });
-          if ((name.startsWith("gold_") || /"pii"\s*:\s*"true"/.test(m[2])) && !py.slice(Math.max(0, m.index - 220), m.index + 220).includes("expect_or_fail")) {
+          if (policy.requireFailOnGold && (name.startsWith("gold_") || /"pii"\s*:\s*"true"/.test(m[2])) && !py.slice(Math.max(0, m.index - 220), m.index + 220).includes("expect_or_fail")) {
             diags.push({ ruleId: "LF203", severity: "warning", file: "src/pipeline.py", line, message: `Gold/PII dataset '${name}' has no expect_or_fail constraint` });
           }
         }
@@ -420,17 +548,17 @@
           if (!/keys\s*=/.test(body)) diags.push({ ruleId: "LF300", severity: "error", file: "src/pipeline.py", line, message: `Auto-CDC flow for '${tgt}' is missing required 'keys'` });
           if (!/sequence_by\s*=/.test(body)) diags.push({ ruleId: "LF301", severity: "error", file: "src/pipeline.py", line, message: `Auto-CDC flow for '${tgt}' is missing required 'sequence_by'` });
           if (scd && scd !== "1" && scd !== "2") diags.push({ ruleId: "LF302", severity: "error", file: "src/pipeline.py", line, message: `Auto-CDC invalid stored_as_scd_type '${scd}'` });
-          if (src) edges.push({ from: src.toLowerCase(), to: tn, label: scd ? `CDC SCD${scd}` : "CDC", inCycle: false });
+          if (src) {
+            edges.push({ from: src.toLowerCase(), to: tn, label: scd ? `CDC SCD${scd}` : "CDC", inCycle: false });
+            if (scd === "1" || scd === "2") scdFlows.push({ target: tn, source: src.toLowerCase(), scdType: Number(scd) });
+          }
         }
       }
-      // Link simple dp.read("...") inside Python
       for (const m of py.matchAll(/@(?:dp|dlt)\.(?:table|materialized_view)\(([^)]*)\)\s*\ndef\s+\w+\([^)]*\):([\s\S]*?)(?=\n@|\n(?:dp|dlt)\.|$)/g)) {
         const nm = m[1].match(/name\s*=\s*"([^"]+)"/);
         if (!nm) continue;
         const to = nm[1].toLowerCase();
-        for (const rm of m[2].matchAll(/(?:dp|dlt)\.read(?:_stream)?\("([^"]+)"\)/g)) {
-          edges.push({ from: rm[1].toLowerCase(), to, label: "read", inCycle: false });
-        }
+        for (const rm of m[2].matchAll(/(?:dp|dlt)\.read(?:_stream)?\("([^"]+)"\)/g)) edges.push({ from: rm[1].toLowerCase(), to, label: "read", inCycle: false });
         for (const ext of m[2].matchAll(/spark\.read(?:Stream)?\.table\("([^"]+)"\)/g)) {
           const eName = ext[1].toLowerCase();
           if (!nodes.has(eName)) nodes.set(eName, { name: eName, kind: "external_source", isExternal: true });
@@ -438,7 +566,7 @@
         }
       }
 
-      // Missing upstream checks
+      // Missing upstreams
       for (const e of edges) {
         if (!nodes.has(e.from)) {
           const targetNode = nodes.get(e.to);
@@ -446,7 +574,7 @@
         }
       }
 
-      // Cycle detection (DFS)
+      // Cycle detection
       const adj = new Map();
       for (const e of edges) {
         if (!adj.has(e.from)) adj.set(e.from, []);
@@ -457,33 +585,24 @@
       const stateMap = new Map();
       const stack = [];
       function dfs(u) {
-        stateMap.set(u, 1);
-        stack.push(u);
+        stateMap.set(u, 1); stack.push(u);
         for (const v of adj.get(u) || []) {
           if (stateMap.get(v) === 1) {
-            const idx = stack.indexOf(v);
-            const cyc = stack.slice(idx).concat(v);
+            const cyc = stack.slice(stack.indexOf(v)).concat(v);
             cycles.push(cyc);
             cyc.forEach((n) => cycleSet.add(n));
-          } else if (!stateMap.get(v)) {
-            dfs(v);
-          }
+          } else if (!stateMap.get(v)) dfs(v);
         }
-        stack.pop();
-        stateMap.set(u, 2);
+        stack.pop(); stateMap.set(u, 2);
       }
-      for (const n of nodes.keys()) {
-        if (!stateMap.get(n)) dfs(n);
-      }
+      for (const n of nodes.keys()) if (!stateMap.get(n)) dfs(n);
       if (cycles.length) {
         const cyc = cycles[0];
         diags.push({ ruleId: "LF101", severity: "error", file: "src/pipeline.sql", line: nodes.get(cyc[0])?.line || 1, message: `Cycle detected in pipeline DAG: ${cyc.join(" -> ")}` });
       }
-      for (const e of edges) {
-        e.inCycle = cycleSet.has(e.from) && cycleSet.has(e.to);
-      }
+      for (const e of edges) e.inCycle = cycleSet.has(e.from) && cycleSet.has(e.to);
 
-      // Simulated dry-run counters on sample fixture rows
+      // Dry-run counters
       const dryRun = [];
       const sampleRows = [{ order_id: 1, amount: 5.0, status: "PAID" }, { order_id: 2, amount: 42.5, status: "PAID" }, { order_id: 3, amount: 200.0, status: "SHIPPED" }];
       for (const [name, exps] of expectationsByDs.entries()) {
@@ -492,20 +611,27 @@
           if (/amount\s*>\s*100/i.test(ex.expr)) { passed = sampleRows.filter((r) => r.amount > 100).length; failed = 3 - passed; }
           else if (/amount\s*<\s*10/i.test(ex.expr)) { passed = sampleRows.filter((r) => r.amount < 10).length; failed = 3 - passed; }
           if (failed > 0) {
-            if (ex.action === "expect_or_fail") {
-              diags.push({ ruleId: "LF210", severity: "error", file: "src/pipeline.sql", line: ex.line, message: `Dry-run expect_or_fail '${ex.name}' on '${name}': ${failed}/3 row(s) violated \`${ex.expr}\`` });
-            } else if (ex.action === "expect_or_drop") {
-              diags.push({ ruleId: "LF211", severity: "warning", file: "src/pipeline.sql", line: ex.line, message: `Dry-run expect_or_drop '${ex.name}' on '${name}': dropped ${failed}/3 row(s)` });
-            }
+            if (ex.action === "expect_or_fail") diags.push({ ruleId: "LF210", severity: "error", file: "src/pipeline.sql", line: ex.line, message: `Dry-run expect_or_fail '${ex.name}' on '${name}': ${failed}/3 row(s) violated \`${ex.expr}\`` });
+            else if (ex.action === "expect_or_drop") diags.push({ ruleId: "LF211", severity: "warning", file: "src/pipeline.sql", line: ex.line, message: `Dry-run expect_or_drop '${ex.name}' on '${name}': dropped ${failed}/3 row(s)` });
           }
           return { ...ex, total: 3, passed, failed };
         });
         dryRun.push({ dataset: name, rowsIn: 3, rowsOut: Math.max(0, 3 - metrics.filter((m) => m.action === "expect_or_drop").reduce((a, m) => a + m.failed, 0)), metrics });
       }
 
+      // Apply .lakeflow.toml policy + inline ignores
+      const filtered = [];
+      for (const d of diags) {
+        const id = d.ruleId.toUpperCase();
+        if (policy.disable.has(id)) continue;
+        const igSet = ignores.get(`${d.file}:${d.line}`);
+        if (igSet && (igSet.has("*") || igSet.has(id))) continue;
+        const sev = policy.overrides[id] || d.severity;
+        filtered.push({ ...d, severity: sev, message: scrub(d.message) });
+      }
+
       const elapsed = Math.max(0.1, performance.now() - t0).toFixed(1);
-      const safeDiags = diags.map((d) => ({ ...d, message: scrub(d.message) }));
-      return { diags: safeDiags, nodes: [...nodes.values()], edges, cycles, dryRun, elapsed };
+      return { diags: filtered, nodes: [...nodes.values()], edges, cycles, cycleSet, dryRun, scdFlows, elapsed };
     }
 
     function toSarif(result) {
@@ -542,47 +668,124 @@
       let md = `## lakeflow-local Validation Report\n\n**${errs} error(s)** · **${warns} warning(s)** · \`${result.elapsed} ms\`\n\n`;
       if (!result.diags.length) return md + "All checks passed with no findings.";
       md += "| Severity | Rule | Location | Message |\n| --- | --- | --- | --- |\n";
-      for (const d of result.diags) {
-        md += `| ${d.severity.toUpperCase()} | \`${d.ruleId}\` | \`${d.file}:${d.line}\` | ${d.message.replace(/\|/g, "\\|")} |\n`;
-      }
+      for (const d of result.diags) md += `| ${d.severity.toUpperCase()} | \`${d.ruleId}\` | \`${d.file}:${d.line}\` | ${d.message.replace(/\|/g, "\\|")} |\n`;
       return md;
     }
 
     function renderDagSvg(result) {
-      const w = 680, pad = 28;
-      const realNodes = result.nodes.filter((n) => !n.isExternal);
-      const extNodes = result.nodes.filter((n) => n.isExternal);
-      const all = [...extNodes, ...realNodes];
-      const cols = Math.min(3, Math.max(1, all.length));
-      const rows = Math.ceil(all.length / cols);
-      const h = Math.max(240, rows * 96 + 40);
-      const pos = new Map();
-      all.forEach((n, i) => {
-        const col = i % cols, row = Math.floor(i / cols);
-        pos.set(n.name, { x: pad + col * 215 + 88, y: 42 + row * 94 + 26 });
+      const nodeW = 166, nodeH = 50, colGap = 236, rowGap = 86, padX = 28, padY = 28;
+      const all = result.nodes;
+      const validSet = new Set(all.map((n) => n.name));
+      const inDeg = new Map();
+      const outEdges = new Map();
+      all.forEach((n) => { inDeg.set(n.name, 0); outEdges.set(n.name, []); });
+      result.edges.forEach((e) => {
+        if (validSet.has(e.from) && validSet.has(e.to)) {
+          outEdges.get(e.from).push(e.to);
+          inDeg.set(e.to, inDeg.get(e.to) + 1);
+        }
       });
-      let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-height:480px;background:#0b0c10;border-radius:10px;border:1px solid rgba(255,255,255,0.08);" xmlns="http://www.w3.org/2000/svg">`;
-      svg += `<defs><marker id="ga" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#71717a"/></marker><marker id="gr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#f87171"/></marker></defs>`;
+
+      // Topological layer assignment (external = 0, cycles clamped safely)
+      const layer = new Map();
+      const queue = [];
+      all.forEach((n) => {
+        if (n.isExternal || inDeg.get(n.name) === 0) {
+          layer.set(n.name, n.isExternal ? 0 : 1);
+          queue.push(n.name);
+        }
+      });
+      const seen = new Set();
+      while (queue.length) {
+        const u = queue.shift();
+        if (seen.has(u)) continue;
+        seen.add(u);
+        const lu = layer.get(u) || 1;
+        for (const v of outEdges.get(u) || []) {
+          const lv = layer.get(v) ?? 0;
+          if (!result.cycleSet.has(v) && lu + 1 > lv) layer.set(v, Math.min(4, lu + 1));
+          inDeg.set(v, inDeg.get(v) - 1);
+          if (inDeg.get(v) <= 0) queue.push(v);
+        }
+      }
+      all.forEach((n) => {
+        if (!layer.has(n.name)) layer.set(n.name, n.name.startsWith("gold_") ? 3 : 2);
+      });
+
+      // Group by column and compact indices
+      const colsMap = new Map();
+      all.forEach((n) => {
+        const l = layer.get(n.name);
+        if (!colsMap.has(l)) colsMap.set(l, []);
+        colsMap.get(l).push(n);
+      });
+      const sortedLayers = [...colsMap.keys()].sort((a, b) => a - b);
+      const maxRows = Math.max(1, ...sortedLayers.map((l) => colsMap.get(l).length));
+      const totalCols = Math.max(1, sortedLayers.length);
+      const svgW = Math.max(660, padX * 2 + (totalCols - 1) * colGap + nodeW);
+      const svgH = Math.max(250, padY * 2 + (maxRows - 1) * rowGap + nodeH);
+
+      const pos = new Map();
+      sortedLayers.forEach((l, ci) => {
+        const list = colsMap.get(l);
+        const colH = (list.length - 1) * rowGap + nodeH;
+        const startY = (svgH - colH) / 2;
+        list.forEach((n, ri) => {
+          pos.set(n.name, { x: padX + ci * colGap, y: startY + ri * rowGap });
+        });
+      });
+
+      let svg = `<svg viewBox="0 0 ${svgW} ${svgH}" width="100%" style="max-height:460px;background:#0a0b0f;border-radius:10px;border:1px solid rgba(255,255,255,0.08);" xmlns="http://www.w3.org/2000/svg">`;
+      svg += `<defs><marker id="ga" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#10b981"/></marker><marker id="gr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#f87171"/></marker></defs>`;
+
       for (const e of result.edges) {
         const a = pos.get(e.from), b = pos.get(e.to);
         if (!a || !b) continue;
         const stroke = e.inCycle ? "#f87171" : "#10b981";
         const dash = e.inCycle ? ' stroke-dasharray="5 4"' : "";
-        svg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="2"${dash} marker-end="url(#${e.inCycle ? "gr" : "ga"})"/>`;
+        let d, lx, ly;
+        if (b.x > a.x) {
+          const x1 = a.x + nodeW, y1 = a.y + nodeH / 2;
+          const x2 = b.x - 2, y2 = b.y + nodeH / 2;
+          const cx = (x1 + x2) / 2;
+          d = `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+          lx = cx; ly = (y1 + y2) / 2 - 9;
+        } else {
+          // Cycle or same-column back-edge curves cleanly underneath
+          const x1 = a.x + nodeW / 2, y1 = a.y + nodeH;
+          const x2 = b.x + nodeW / 2, y2 = b.y + nodeH;
+          const bend = Math.max(y1, y2) + 46;
+          d = `M ${x1} ${y1} C ${x1} ${bend}, ${x2} ${bend}, ${x2} ${y2 + 2}`;
+          lx = (x1 + x2) / 2; ly = bend - 14;
+        }
+        svg += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.9"${dash} marker-end="url(#${e.inCycle ? "gr" : "ga"})"/>`;
         if (e.label) {
-          svg += `<text x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 - 8}" fill="#6ee7b7" font-size="10" font-family="SF Mono, Menlo, monospace" text-anchor="middle">${esc(e.label)}</text>`;
+          const pw = e.label.length * 6.5 + 14;
+          svg += `<rect x="${lx - pw / 2}" y="${ly - 9}" width="${pw}" height="16" rx="8" fill="#121318" stroke="rgba(16,185,129,0.45)" stroke-width="1"/>`;
+          svg += `<text x="${lx}" y="${ly + 2.5}" fill="#6ee7b7" font-size="9.5" font-weight="700" font-family="SF Mono, Menlo, monospace" text-anchor="middle">${esc(e.label)}</text>`;
         }
       }
+
       for (const n of all) {
         const p = pos.get(n.name);
         const label = n.name.length > 20 ? n.name.slice(0, 19) + "…" : n.name;
-        const stroke = n.isExternal ? "#52525b" : (result.cycles.flat().includes(n.name) ? "#f87171" : (n.kind === "streaming_table" ? "#f97316" : "#10b981"));
+        const inCyc = result.cycleSet.has(n.name);
+        const stroke = n.isExternal ? "#52525b" : (inCyc ? "#f87171" : (n.kind === "streaming_table" ? "#f97316" : "#10b981"));
         const dash = n.isExternal ? ' stroke-dasharray="4 3"' : "";
-        svg += `<rect x="${p.x - 84}" y="${p.y - 24}" width="168" height="48" rx="10" fill="#181920" stroke="${stroke}" stroke-width="1.6"${dash}/>`;
-        svg += `<text x="${p.x}" y="${p.y - 3}" fill="#fafafa" font-size="11.5" font-weight="700" font-family="SF Mono, Menlo, monospace" text-anchor="middle">${esc(label)}</text>`;
-        svg += `<text x="${p.x}" y="${p.y + 13}" fill="#a1a1aa" font-size="9.5" font-family="SF Mono, Menlo, monospace" text-anchor="middle">${esc(n.kind)}</text>`;
+        svg += `<rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="10" fill="#15161d" stroke="${stroke}" stroke-width="1.6"${dash}/>`;
+        svg += `<text x="${p.x + nodeW / 2}" y="${p.y + 21}" fill="#fafafa" font-size="11.2" font-weight="700" font-family="SF Mono, Menlo, monospace" text-anchor="middle">${esc(label)}</text>`;
+        svg += `<text x="${p.x + nodeW / 2}" y="${p.y + 37}" fill="#a1a1aa" font-size="9.2" font-family="SF Mono, Menlo, monospace" text-anchor="middle">${esc(n.kind)}</text>`;
       }
-      return svg + "</svg>";
+
+      svg += `</svg>`;
+      return svg + `<div class="dag-legend"><span><i class="lg-dot" style="border:1.5px dashed #71717a;"></i>external_source</span><span><i class="lg-dot" style="background:#f97316;"></i>streaming_table</span><span><i class="lg-dot" style="background:#10b981;"></i>materialized_view</span><span><i class="lg-dot" style="background:#f87171;"></i>cycle (LF101)</span></div>`;
+    }
+
+    function getPlainOutput() {
+      if (!lastResult) return "";
+      if (activeOut === "sarif") return toSarif(lastResult);
+      if (activeOut === "markdown") return toMarkdown(lastResult);
+      return JSON.stringify(lastResult.diags, null, 2);
     }
 
     function renderOutput() {
@@ -601,7 +804,7 @@
 
       if (activeOut === "diagnostics") {
         if (!r.diags.length) {
-          output.innerHTML = `<div class="diag-item note"><div class="diag-top"><span class="sev note">OK</span><span class="loc">${r.elapsed} ms</span></div><div class="diag-msg">0 errors, 0 warnings — bundle, DAG, expectations, Auto-CDC, and Pipe SQL are clean.</div></div>`;
+          output.innerHTML = `<div class="diag-item note"><div class="diag-top"><span class="sev note">OK</span><span class="loc">${r.elapsed} ms</span></div><div class="diag-msg">0 errors, 0 warnings — bundle, policy, DAG, expectations, Auto-CDC, and Pipe SQL are clean.</div></div>`;
         } else {
           output.innerHTML = r.diags.map((d) =>
             `<div class="diag-item ${d.severity}"><div class="diag-top"><span class="sev ${d.severity}">${d.severity}</span><span class="rule-id">${esc(d.ruleId)}</span><span class="loc">${esc(d.file)}:${d.line}</span></div><div class="diag-msg">${esc(d.message)}</div></div>`
@@ -614,26 +817,33 @@
       } else if (activeOut === "dag") {
         output.innerHTML = renderDagSvg(r);
       } else if (activeOut === "dryrun") {
-        if (!r.dryRun.length) {
-          output.innerHTML = `<pre>No SQL datasets with expectations found.</pre>`;
-        } else {
-          output.innerHTML = r.dryRun.map((ds) => {
-            const ms = ds.metrics.length
-              ? ds.metrics.map((m) => {
-                  const cls = m.failed === 0 ? "m-pass" : (m.action === "expect_or_fail" ? "m-fail" : "m-drop");
-                  const tag = m.failed === 0 ? "PASS" : (m.action === "expect_or_fail" ? "FAIL" : "DROP");
-                  return `<div class="metric-row"><span class="${cls}">[${tag}]</span> ${esc(m.name)} (${esc(m.action)}): passed=${m.passed}/${m.total} failed=${m.failed}</div>`;
-                }).join("")
-              : `<div class="metric-row">No expectations declared on this dataset.</div>`;
-            return `<div class="dry-card"><div class="dry-title"><span>${esc(ds.dataset)}</span><span class="mono" style="color:var(--muted);font-size:0.78rem;">${ds.rowsIn} in &rarr; ${ds.rowsOut} out</span></div>${ms}</div>`;
-          }).join("");
+        let html = "";
+        html += r.dryRun.map((ds) => {
+          const ms = ds.metrics.length
+            ? ds.metrics.map((m) => {
+                const cls = m.failed === 0 ? "m-pass" : (m.action === "expect_or_fail" ? "m-fail" : "m-drop");
+                const tag = m.failed === 0 ? "PASS" : (m.action === "expect_or_fail" ? "FAIL" : "DROP");
+                return `<div class="metric-row"><span class="${cls}">[${tag}]</span> ${esc(m.name)} (${esc(m.action)}): passed=${m.passed}/${m.total} failed=${m.failed}</div>`;
+              }).join("")
+            : `<div class="metric-row">No expectations declared on this dataset.</div>`;
+          return `<div class="dry-card"><div class="dry-title"><span>${esc(ds.dataset)}</span><span class="mono" style="color:var(--muted);font-size:0.78rem;">${ds.rowsIn} in &rarr; ${ds.rowsOut} out</span></div>${ms}</div>`;
+        }).join("");
+        for (const f of r.scdFlows) {
+          html += `<div class="dry-card"><div class="dry-title"><span>${esc(f.target)} <span style="color:#6ee7b7;font-size:0.76rem;">(auto_cdc_scd${f.scdType})</span></span><span class="mono" style="color:var(--muted);font-size:0.78rem;">3 in &rarr; 3 out</span></div>`;
+          if (f.scdType === 2) {
+            html += `<table class="scd-table"><thead><tr><th>customer_id</th><th>region</th><th>__START_AT</th><th>__END_AT</th></tr></thead><tbody><tr><td>1</td><td>us-east</td><td>2026-01-01T00:00Z</td><td>2026-01-03T00:00Z</td></tr><tr><td>1</td><td>us-west</td><td>2026-01-03T00:00Z</td><td><em>NULL (current)</em></td></tr><tr><td>2</td><td>eu-west</td><td>2026-01-02T00:00Z</td><td><em>NULL (current)</em></td></tr></tbody></table>`;
+          } else {
+            html += `<div class="metric-row"><span class="m-pass">[SCD1]</span> Deduplicated by latest sequence_by via ROW_NUMBER()</div>`;
+          }
+          html += `</div>`;
         }
+        output.innerHTML = html || `<pre>No SQL expectations or Auto-CDC flows found.</pre>`;
       }
     }
 
     function runAnalysis() {
       state[activeFile] = editor.value;
-      lastResult = analyze(state.bundle, state.sql, state.py);
+      lastResult = analyze(state.bundle, state.sql, state.py, state.policy);
       renderOutput();
     }
 
@@ -664,6 +874,37 @@
         editor.value = state[activeFile];
         runAnalysis();
       });
+    });
+
+    document.getElementById("copy-out-btn").addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      try {
+        await navigator.clipboard.writeText(getPlainOutput());
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy Output"; }, 1200);
+      } catch (_) {
+        btn.textContent = "Select";
+      }
+    });
+
+    document.getElementById("dl-sarif-btn").addEventListener("click", () => {
+      if (!lastResult) return;
+      const blob = new Blob([toSarif(lastResult)], { type: "application/sarif+json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "lakeflow-results.sarif";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    editor.addEventListener("keydown", (ev) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") {
+        ev.preventDefault();
+        runAnalysis();
+      }
     });
 
     document.getElementById("run-btn").addEventListener("click", runAnalysis);

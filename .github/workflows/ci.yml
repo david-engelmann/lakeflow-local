@@ -41,6 +41,49 @@ jobs:
           set -e
           test "$rc" -eq 3
           python3 -c "import json; d=json.load(open('/tmp/broken.sarif')); assert d['version']=='2.1.0' and len(d['runs'][0]['results'])>=8"
+      - name: Verify site assets and local links
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          site = pathlib.Path("site")
+          required = [
+              "index.html",
+              "docs.html",
+              "rules.html",
+              "demo.html",
+              "404.html",
+              "favicon.svg",
+              "robots.txt",
+              "sitemap.xml",
+              ".nojekyll",
+              "assets/hero-banner.png",
+              "assets/architecture.png",
+              "assets/og-card.png",
+          ]
+          missing = [p for p in required if not (site / p).is_file()]
+          if missing:
+              print("Missing required site files:", missing, file=sys.stderr)
+              sys.exit(1)
+
+          attr_re = re.compile(r'(?:href|src)="([^"]+)"')
+          broken = []
+          for html in sorted(site.glob("*.html")):
+              text = html.read_text(encoding="utf-8")
+              for m in attr_re.finditer(text):
+                  target = m.group(1)
+                  if target.startswith(("http://", "https://", "#", "mailto:", "data:", "javascript:")):
+                      continue
+                  clean = target.split("#", 1)[0].split("?", 1)[0]
+                  if not clean:
+                      continue
+                  if not (site / clean).exists():
+                      broken.append(f"{html}: missing local target '{target}'")
+          if broken:
+              print("\n".join(broken), file=sys.stderr)
+              sys.exit(1)
+          print(f"Site integrity verified: {len(required)} required files, 0 broken local links.")
+          PY
 
   msrv:
     name: MSRV Check (1.95.0)
@@ -87,7 +130,7 @@ jobs:
                   continue
               if any(part in skip_dirs for part in p.parts):
                   continue
-              if p.suffix.lower() in {".rs", ".yml", ".yaml", ".toml", ".md", ".sql", ".py", ".csv", ".json", ".jsonl", ".html", ".css", ".js"}:
+              if p.suffix.lower() in {".rs", ".yml", ".yaml", ".toml", ".md", ".sql", ".py", ".csv", ".json", ".jsonl", ".html", ".css", ".js", ".svg", ".xml", ".txt", ".sh"}:
                   targets.append(p)
 
           failures = []

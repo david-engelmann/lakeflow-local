@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Page Not Found · lakeflow-local</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <style>
+    :root {
+      --bg: #09090b; --card: #121318; --border: rgba(255,255,255,0.09);
+      --text: #fafafa; --muted: #a1a1aa; --dim: #71717a;
+      --accent: #f97316; --teal: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background:
+        radial-gradient(ellipse 680px 340px at 50% 25%, rgba(249,115,22,0.14), transparent 70%),
+        radial-gradient(ellipse 520px 320px at 78% 72%, rgba(16,185,129,0.10), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
+      padding: 24px;
+      text-align: center;
+    }
+    .code {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.82rem; font-weight: 700; letter-spacing: 0.12em;
+      color: var(--accent); margin-bottom: 14px;
+    }
+    .card {
+      max-width: 560px; width: 100%;
+      background: linear-gradient(180deg, rgba(24,25,32,0.92), rgba(14,15,20,0.96));
+      border: 1px solid var(--border);
+      border-radius: 18px; padding: 42px 32px;
+      box-shadow: 0 28px 65px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 850; letter-spacing: -0.04em; margin-bottom: 12px; }
+    p { color: var(--muted); font-size: 0.98rem; line-height: 1.6; margin-bottom: 26px; }
+    .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    a.btn {
+      text-decoration: none; font-weight: 650; font-size: 0.88rem;
+      color: var(--text); background: var(--card); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 9px; transition: 0.15s ease;
+    }
+    a.btn:hover { border-color: var(--muted); transform: translateY(-1px); }
+    a.btn.primary {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      border-color: #fb923c; color: #fff;
+    }
+    .disc { margin-top: 22px; font-size: 0.78rem; color: var(--dim); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="code">ERROR 404 &middot; LF102 MISSING ROUTE</div>
+    <h1>Page not found</h1>
+    <p>That URL isn&rsquo;t part of the <code>lakeflow-local</code> site DAG. Jump back to a valid route below.</p>
+    <div class="links">
+      <a class="btn primary" href="index.html">Home</a>
+      <a class="btn" href="docs.html">Docs</a>
+      <a class="btn" href="rules.html">Rule Catalog</a>
+      <a class="btn" href="demo.html">Interactive Playground</a>
+      <a class="btn" href="https://github.com/david-engelmann/lakeflow-local">GitHub</a>
+    </div>
+    <div class="disc">Not affiliated with or endorsed by Databricks.</div>
+  </div>
+</body>
+</html>

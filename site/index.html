@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>lakeflow-local — Offline Databricks Asset Bundles &amp; Lakeflow / DLT Validator</title>
   <meta name="description" content="Validate Databricks Asset Bundles, Lakeflow / DLT SQL &amp; Python DAGs, expectations, Pipe Syntax, and Auto-CDC offline in milliseconds with SARIF 2.1.0 output." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <meta property="og:title" content="lakeflow-local — Offline Lakeflow / DLT &amp; DAB Validator" />
   <meta property="og:description" content="Catch DAG cycles, broken refs, invalid expectations, Auto-CDC bugs, and hardcoded secrets offline in PR CI with SARIF 2.1.0 output." />
   <meta property="og:type" content="website" />
@@ -17,18 +18,20 @@
   <style>
     :root {
       --bg: #09090b;
-      --bg-alt: #0f1014;
+      --bg-alt: #0d0e13;
       --card: #121318;
-      --card-hover: #181920;
-      --border: rgba(255, 255, 255, 0.09);
+      --card-hi: #171820;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-hi: rgba(255, 255, 255, 0.16);
       --text: #fafafa;
       --muted: #a1a1aa;
       --dim: #71717a;
       --accent: #f97316;
-      --accent-soft: rgba(249, 115, 22, 0.14);
+      --accent-soft: rgba(249, 115, 22, 0.13);
       --teal: #10b981;
-      --teal-soft: rgba(16, 185, 129, 0.12);
+      --teal-soft: rgba(16, 185, 129, 0.11);
       --ok: #34d399;
+      --warn: #fbbf24;
       --err: #f87171;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -39,186 +42,309 @@
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
       line-height: 1.6;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
     code, pre { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
 
+    /* Sticky Glass Nav */
     nav {
       position: sticky; top: 0; z-index: 40;
-      backdrop-filter: blur(14px);
-      background: rgba(9, 9, 11, 0.84);
-      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(9, 9, 11, 0.82);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
     .nav-inner {
-      max-width: 1180px; margin: 0 auto; padding: 14px 24px;
-      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      max-width: 1200px; margin: 0 auto; padding: 13px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1rem; letter-spacing: -0.02em; }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 800; font-size: 0.98rem; letter-spacing: -0.02em;
+      white-space: nowrap; flex-shrink: 0;
+    }
     .brand-pill {
-      background: var(--accent); color: #fff; font-family: "SF Mono", Menlo, monospace;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff; font-family: "SF Mono", Menlo, monospace;
       font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+      box-shadow: 0 2px 10px rgba(249, 115, 22, 0.32);
     }
-    .nav-links { display: flex; flex-wrap: nowrap; white-space: nowrap; align-items: center; gap: 16px; font-size: 0.86rem; color: var(--muted); }
+    .nav-links {
+      display: flex; flex-wrap: nowrap; white-space: nowrap;
+      align-items: center; gap: 18px; font-size: 0.86rem; color: var(--muted);
+    }
+    .nav-links a { transition: color 0.14s ease; }
     .nav-links a:hover { color: var(--text); }
     .nav-cta {
-      background: var(--accent-soft); border: 1px solid rgba(249, 115, 22, 0.45);
-      color: #ffedd5 !important; padding: 6px 13px; border-radius: 8px; font-weight: 600;
+      background: var(--accent-soft); border: 1px solid rgba(249, 115, 22, 0.48);
+      color: #ffedd5 !important; padding: 6px 13px; border-radius: 8px; font-weight: 650;
+      transition: 0.15s ease;
     }
-    .nav-cta:hover { background: var(--accent); color: #fff !important; }
-    @media (max-width: 900px) {
-      .nav-inner { padding: 12px 18px; }
-      .nav-links { gap: 12px; font-size: 0.82rem; }
-      .nav-links .nav-hide-sm { display: none; }
+    .nav-cta:hover { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+    @media (max-width: 960px) {
+      .nav-inner { padding: 12px 18px; gap: 10px; }
+      .nav-links { gap: 14px; font-size: 0.83rem; }
+      .nav-hide-sm { display: none; }
+    }
+    @media (max-width: 560px) {
+      .nav-inner { padding: 11px 14px; gap: 8px; }
+      .nav-links { gap: 10px; font-size: 0.79rem; }
+      .nav-hide-xs { display: none; }
+      .nav-cta { padding: 5px 10px; font-size: 0.78rem; }
+      .brand span:last-child { font-size: 0.92rem; }
     }
 
-    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+    @media (max-width: 560px) { .container { padding: 0 16px; } }
 
+    /* Hero */
     .hero {
-      padding: 68px 0 48px;
-      background:
-        radial-gradient(ellipse 760px 380px at 50% 0%, rgba(249, 115, 22, 0.16), transparent 68%),
-        radial-gradient(ellipse 680px 360px at 82% 26%, rgba(16, 185, 129, 0.12), transparent 68%);
+      position: relative;
+      padding: 72px 0 56px;
       text-align: center;
+      background:
+        radial-gradient(ellipse 840px 420px at 50% -4%, rgba(249, 115, 22, 0.17), transparent 68%),
+        radial-gradient(ellipse 680px 380px at 84% 24%, rgba(16, 185, 129, 0.13), transparent 68%),
+        var(--bg);
+      overflow: hidden;
     }
+    .hero::before {
+      content: "";
+      position: absolute; inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+      background-size: 26px 26px;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, transparent 92%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, transparent 92%);
+      pointer-events: none;
+    }
+    .hero .container { position: relative; z-index: 2; }
     .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
+      display: inline-flex; align-items: center; gap: 9px;
       padding: 6px 14px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
-      border: 1px solid rgba(16, 185, 129, 0.32); background: var(--teal-soft); color: #6ee7b7;
-      margin-bottom: 22px;
+      border: 1px solid rgba(16, 185, 129, 0.34); background: rgba(16, 185, 129, 0.09); color: #6ee7b7;
+      margin-bottom: 24px; transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .eyebrow:hover { border-color: rgba(16, 185, 129, 0.6); background: rgba(16, 185, 129, 0.15); }
+    .eyebrow-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #34d399;
+      box-shadow: 0 0 8px #34d399;
     }
     .hero h1 {
-      font-size: clamp(2.4rem, 5.2vw, 4.1rem);
-      font-weight: 850; letter-spacing: -0.04em; line-height: 1.06;
-      max-width: 900px; margin: 0 auto 20px;
-      background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+      font-size: clamp(2.3rem, 5.4vw, 4.25rem);
+      font-weight: 850; letter-spacing: -0.042em; line-height: 1.05;
+      max-width: 920px; margin: 0 auto 20px;
+      background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 70%, #a1a1aa 100%);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
     .hero p.lead {
-      font-size: clamp(1.04rem, 2vw, 1.22rem); color: var(--muted);
-      max-width: 740px; margin: 0 auto 30px;
+      font-size: clamp(1rem, 1.9vw, 1.2rem); color: var(--muted);
+      max-width: 740px; margin: 0 auto 30px; line-height: 1.62;
     }
-    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 28px; }
+    .hero p.lead code {
+      color: #fdba74; font-size: 0.92em;
+      background: rgba(249, 115, 22, 0.1); padding: 1px 6px; border-radius: 5px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 30px; }
     .btn {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 0.94rem;
-      border: 1px solid var(--border); background: var(--card); color: var(--text);
-      cursor: pointer; transition: 0.16s ease;
+      padding: 12px 21px; border-radius: 10px; font-weight: 680; font-size: 0.92rem;
+      border: 1px solid var(--border-hi);
+      background: linear-gradient(180deg, #181920, #121318);
+      color: var(--text); cursor: pointer; transition: 0.16s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
-    .btn:hover { transform: translateY(-1px); border-color: var(--muted); }
+    .btn:hover { transform: translateY(-1px); border-color: rgba(255, 255, 255, 0.28); }
     .btn-primary {
       background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
       border-color: #fb923c; color: #fff;
-      box-shadow: 0 12px 30px rgba(249, 115, 22, 0.28);
+      box-shadow: 0 12px 32px rgba(249, 115, 22, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
+    .btn-primary:hover { filter: brightness(1.06); border-color: #fdba74; }
 
+    /* Install Switcher */
     .install-box {
-      max-width: 740px; margin: 0 auto 14px;
-      background: #0b0c10; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      max-width: 790px; margin: 0 auto 12px;
+      background: #0a0b0f; border: 1px solid var(--border-hi); border-radius: 13px; overflow: hidden;
       text-align: left;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .install-tabs {
-      display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: #121318;
+      display: flex; overflow-x: auto; border-bottom: 1px solid var(--border); background: #121318;
+      scrollbar-width: none;
     }
+    .install-tabs::-webkit-scrollbar { display: none; }
     .install-tab {
       background: transparent; border: none; color: var(--muted); cursor: pointer;
-      padding: 10px 16px; font-size: 0.82rem; font-weight: 600;
-      border-bottom: 2px solid transparent;
+      padding: 11px 16px; font-size: 0.81rem; font-weight: 650; white-space: nowrap;
+      border-bottom: 2px solid transparent; transition: 0.14s ease;
     }
-    .install-tab.active { color: #fafafa; border-bottom-color: var(--accent); background: rgba(249, 115, 22, 0.08); }
+    .install-tab:hover { color: var(--text); }
+    .install-tab.active {
+      color: #fafafa; border-bottom-color: var(--accent);
+      background: rgba(249, 115, 22, 0.09);
+    }
     .install-cmd {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 14px 16px; font-size: 0.84rem; color: #e4e4e7;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding: 15px 16px; font-size: 0.82rem; color: #e4e4e7;
     }
-    .install-cmd pre { overflow-x: auto; white-space: pre-wrap; word-break: break-word; flex: 1; }
+    .install-cmd pre { overflow-x: auto; white-space: pre-wrap; word-break: break-word; flex: 1; line-height: 1.55; }
     .copy-btn {
-      background: var(--card-hover); border: 1px solid var(--border); color: var(--text);
-      padding: 6px 12px; border-radius: 7px; font-size: 0.78rem; font-weight: 600; cursor: pointer; flex-shrink: 0;
+      background: var(--card-hi); border: 1px solid var(--border-hi); color: var(--text);
+      padding: 6px 12px; border-radius: 7px; font-size: 0.76rem; font-weight: 650; cursor: pointer; flex-shrink: 0;
+      transition: 0.14s ease;
     }
-    .copy-btn:hover { border-color: var(--accent); }
-    .disclaimer { font-size: 0.8rem; color: var(--dim); margin-top: 10px; }
+    .copy-btn:hover { border-color: var(--accent); color: #ffedd5; }
+    .copy-btn.copied { border-color: var(--teal); color: #6ee7b7; }
+    .disclaimer { font-size: 0.79rem; color: var(--dim); margin-top: 10px; }
 
     .hero-img-wrap {
-      margin: 34px auto 0; max-width: 1120px; border-radius: 16px; overflow: hidden;
-      border: 1px solid var(--border); box-shadow: 0 28px 65px rgba(0, 0, 0, 0.55);
+      margin: 38px auto 0; max-width: 1140px; border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border-hi);
+      box-shadow: 0 32px 72px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.03);
     }
     .hero-img-wrap img { display: block; width: 100%; height: auto; }
 
-    section { padding: 72px 0; }
-    section.alt { background: var(--bg-alt); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-    .sec-head { max-width: 720px; margin-bottom: 36px; }
-    .sec-eyebrow {
-      font-family: "SF Mono", Menlo, monospace; font-size: 0.76rem; font-weight: 700;
-      color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px;
+    /* Sections */
+    section { padding: 76px 0; }
+    section.alt {
+      background: var(--bg-alt);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
     }
-    h2 { font-size: clamp(1.7rem, 3.2vw, 2.3rem); font-weight: 850; letter-spacing: -0.03em; margin-bottom: 10px; }
+    .sec-head { max-width: 740px; margin-bottom: 36px; }
+    .sec-eyebrow {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.75rem; font-weight: 700;
+      color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 9px;
+    }
+    h2 { font-size: clamp(1.7rem, 3.2vw, 2.35rem); font-weight: 850; letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 10px; }
     .sec-sub { color: var(--muted); font-size: 1rem; }
+    .sec-sub code { color: #e4e4e7; background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 5px; font-size: 0.9em; }
 
+    /* Benchmarks */
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
     .stat {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
+      background: linear-gradient(180deg, rgba(24, 25, 32, 0.92), rgba(15, 16, 20, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 14px; padding: 24px 22px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
-    .stat-v { font-size: 2.2rem; font-weight: 850; letter-spacing: -0.03em; color: var(--ok); }
+    .stat-v { font-size: 2.25rem; font-weight: 850; letter-spacing: -0.035em; color: var(--ok); line-height: 1.05; font-variant-numeric: tabular-nums; }
     .stat-v.or { color: #fb923c; }
-    .stat-l { font-size: 0.86rem; font-weight: 700; margin-top: 4px; }
+    .stat-l { font-size: 0.89rem; font-weight: 700; margin-top: 8px; }
     .stat-s { font-size: 0.8rem; color: var(--dim); margin-top: 4px; }
 
+    /* Capability Cards */
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 16px; }
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
-      transition: border-color 0.16s ease;
+      position: relative;
+      background: linear-gradient(180deg, rgba(22, 23, 30, 0.94), rgba(14, 15, 20, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 15px; padding: 24px 22px;
+      transition: border-color 0.16s ease, transform 0.16s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
-    .card:hover { border-color: rgba(249, 115, 22, 0.35); }
+    .card:hover { border-color: rgba(249, 115, 22, 0.4); transform: translateY(-2px); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .icon-box {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(249, 115, 22, 0.11); border: 1px solid rgba(249, 115, 22, 0.28);
+      color: #fb923c;
+    }
+    .icon-box.teal {
+      background: rgba(16, 185, 129, 0.11); border-color: rgba(16, 185, 129, 0.28);
+      color: #34d399;
+    }
     .card-tag {
       font-family: "SF Mono", Menlo, monospace; font-size: 0.72rem; font-weight: 700;
-      color: #6ee7b7; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.06em;
+      background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2);
+      padding: 3px 8px; border-radius: 999px;
     }
-    .card h3 { font-size: 1.08rem; font-weight: 750; margin-bottom: 8px; }
-    .card p { font-size: 0.9rem; color: var(--muted); }
+    .card h3 { font-size: 1.08rem; font-weight: 760; margin-bottom: 8px; letter-spacing: -0.015em; }
+    .card p { font-size: 0.89rem; color: var(--muted); line-height: 1.58; }
+    .card p code { color: #e4e4e7; background: rgba(255,255,255,0.06); padding: 1px 5px; border-radius: 4px; font-size: 0.86em; }
 
     .arch-wrap {
-      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
-      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.5);
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--border-hi);
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.56);
     }
     .arch-wrap img { display: block; width: 100%; height: auto; }
 
-    .term-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    /* Showcase Tabs */
+    .showcase-tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
+    }
+    .sc-tab {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      padding: 8px 15px; border-radius: 9px; font-size: 0.84rem; font-weight: 650;
+      cursor: pointer; transition: 0.14s ease;
+    }
+    .sc-tab:hover { color: var(--text); border-color: var(--border-hi); }
+    .sc-tab.active {
+      background: var(--accent-soft); border-color: rgba(249, 115, 22, 0.5); color: #ffedd5;
+    }
+    .sc-panel { display: none; }
+    .sc-panel.active { display: block; }
+    .term-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .term {
-      background: #0b0c10; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      background: #0a0b0f; border: 1px solid var(--border-hi); border-radius: 12px; overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
     }
     .term-head {
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
       padding: 10px 14px; background: #121318; border-bottom: 1px solid var(--border);
-      font-family: "SF Mono", Menlo, monospace; font-size: 0.78rem; color: var(--muted);
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.77rem; color: var(--muted);
     }
     .pill-ok { color: var(--ok); font-weight: 700; }
     .pill-err { color: var(--err); font-weight: 700; }
-    .term pre { padding: 14px 16px; font-size: 0.79rem; line-height: 1.55; overflow-x: auto; color: #d4d4d8; }
+    .pill-or { color: #fb923c; font-weight: 700; }
+    .term pre { padding: 15px 16px; font-size: 0.79rem; line-height: 1.58; overflow-x: auto; color: #d4d4d8; }
     .c-ok { color: #34d399; }
     .c-err { color: #f87171; }
     .c-warn { color: #fbbf24; }
     .c-dim { color: #71717a; }
+    .c-or { color: #fdba74; }
 
-    table {
-      width: 100%; border-collapse: collapse; background: var(--card);
-      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
-    }
-    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
-    th { background: #181920; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    /* Rule Preview Table */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 13px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); font-size: 0.89rem; }
+    th { background: #171820; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
     tr:last-child td { border-bottom: none; }
-    td code { color: #fdba74; font-weight: 600; font-size: 0.84rem; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+    td code { color: #fdba74; font-weight: 650; font-size: 0.83rem; }
+    .table-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 20px; }
 
+    /* Ecosystem */
     .eco-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
     .eco-pill {
-      padding: 8px 14px; border-radius: 8px; background: var(--card); border: 1px solid var(--border);
+      padding: 9px 15px; border-radius: 9px; background: var(--card); border: 1px solid var(--border);
       font-family: "SF Mono", Menlo, monospace; font-size: 0.82rem; color: var(--muted);
+      transition: 0.14s ease;
     }
-    .eco-pill:hover { color: #fafafa; border-color: var(--teal); }
+    .eco-pill:hover { color: #fafafa; border-color: var(--teal); background: rgba(16, 185, 129, 0.07); }
 
+    /* Multi-column Footer */
     footer {
-      padding: 40px 0; border-top: 1px solid var(--border);
-      color: var(--dim); font-size: 0.86rem;
+      padding: 48px 0 36px; border-top: 1px solid var(--border);
+      background: #070709; color: var(--dim); font-size: 0.85rem;
     }
-    .foot-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .foot-grid {
+      display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 28px;
+      margin-bottom: 30px;
+    }
+    @media (max-width: 780px) { .foot-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px) { .foot-grid { grid-template-columns: 1fr; } }
+    .foot-col h4 { color: var(--text); font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
+    .foot-col a { display: block; color: var(--muted); padding: 3px 0; font-size: 0.86rem; }
+    .foot-col a:hover { color: var(--text); }
+    .foot-bottom {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding-top: 20px; border-top: 1px solid var(--border); font-size: 0.8rem;
+    }
   </style>
 </head>
 <body>
@@ -229,12 +355,11 @@
         <span>lakeflow-local</span>
       </a>
       <div class="nav-links">
-        <a href="#features">Features</a>
+        <a href="docs.html">Docs</a>
+        <a href="rules.html">Rules</a>
+        <a class="nav-hide-sm" href="#features">Features</a>
         <a class="nav-hide-sm" href="#architecture">Architecture</a>
-        <a href="#rules">Rules</a>
-        <a class="nav-hide-sm" href="#benchmarks">Benchmarks</a>
-        <a href="https://github.com/david-engelmann/lakeflow-local">GitHub</a>
-        <a class="nav-hide-sm" href="https://localhouse.dev">localhouse.dev</a>
+        <a class="nav-hide-xs" href="https://github.com/david-engelmann/lakeflow-local">GitHub</a>
         <a class="nav-cta" href="demo.html">Interactive Demo</a>
       </div>
     </div>
@@ -242,28 +367,40 @@
 
   <header class="hero">
     <div class="container">
-      <div class="eyebrow">Offline Rust Validator &middot; Zero Cloud Creds &middot; MIT</div>
+      <a class="eyebrow" href="https://github.com/david-engelmann/lakeflow-local/releases/tag/v0.2.0">
+        <span class="eyebrow-dot"></span>
+        <span>v0.2.0 Released &middot; Offline Rust Validator &middot; Zero Cloud Creds &middot; MIT</span>
+      </a>
       <h1>Catch Lakeflow &amp; Bundle Bugs in Milliseconds</h1>
       <p class="lead">
         Validate Databricks Asset Bundles (<code>databricks.yml</code>), Lakeflow / DLT SQL &amp; Python DAGs,
-        expectations, Pipe Syntax (<code>|&gt;</code>), and Auto-CDC locally in PR CI &mdash; with DataFusion dry-runs
-        and native <strong>SARIF 2.1.0</strong> output.
+        expectations, Pipe Syntax (<code>|&gt;</code>), and Auto-CDC locally in PR CI &mdash; with policy overrides,
+        DataFusion SCD1/SCD2 dry-runs, stdio LSP, and native <strong>SARIF 2.1.0</strong> output.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="demo.html">&#9654; Try Interactive Playground</a>
+        <a class="btn" href="docs.html">Read the Docs</a>
         <a class="btn" href="https://github.com/david-engelmann/lakeflow-local">View on GitHub</a>
-        <a class="btn" href="https://github.com/david-engelmann/lakeflow-local/blob/main/COMPATIBILITY.md">Compatibility</a>
       </div>
 
       <div class="install-box">
         <div class="install-tabs" role="tablist">
-          <button class="install-tab active" data-tab="cargo">Cargo</button>
-          <button class="install-tab" data-tab="binstall">cargo-binstall</button>
-          <button class="install-tab" data-tab="docker">Docker</button>
-          <button class="install-tab" data-tab="gha">GitHub Actions</button>
+          <button class="install-tab active" data-tab="gha" type="button">GitHub Action</button>
+          <button class="install-tab" data-tab="cargo" type="button">Cargo</button>
+          <button class="install-tab" data-tab="binstall" type="button">cargo-binstall</button>
+          <button class="install-tab" data-tab="docker" type="button">Docker / GHCR</button>
+          <button class="install-tab" data-tab="binary" type="button">Release Binary</button>
         </div>
         <div class="install-cmd">
-          <pre id="install-text">cargo install --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli</pre>
+          <pre id="install-text">- uses: actions/checkout@v7
+- uses: david-engelmann/lakeflow-local@v0.2.0
+  with:
+    path: .
+    target: prod
+    sarif-file: results.sarif
+- uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: results.sarif</pre>
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
       </div>
@@ -296,7 +433,7 @@
         <div class="stat">
           <div class="stat-v">33 ms</div>
           <div class="stat-l">DataFusion dry-run</div>
-          <div class="stat-s">CSV + JSONL fixtures, 4 datasets &amp; Pipe SQL</div>
+          <div class="stat-s">CSV + JSONL fixtures, Pipe SQL &amp; expectations</div>
         </div>
         <div class="stat">
           <div class="stat-v or">0</div>
@@ -312,38 +449,68 @@
       <div class="sec-head">
         <div class="sec-eyebrow">Capabilities</div>
         <h2>Structured Analyzers, Not Fragile Regexes</h2>
-        <p class="sec-sub">Every check uses real parsers, typed graphs, and an embedded query engine.</p>
+        <p class="sec-sub">Every diagnostic uses real parsers, typed graphs, and an embedded query engine.</p>
       </div>
       <div class="grid-3">
         <div class="card">
-          <div class="card-tag">LF001 &ndash; LF013</div>
+          <div class="card-top">
+            <span class="icon-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            </span>
+            <span class="card-tag">LF001 &ndash; LF013</span>
+          </div>
           <h3>Asset Bundles Validator</h3>
           <p>Structured <code>serde-saphyr</code> YAML loading, recursive <code>include</code> glob merging with path-escape &amp; cycle protection, <code>${var.*}</code> interpolation, Quartz cron validation, and job task DAG checks.</p>
         </div>
         <div class="card">
-          <div class="card-tag">LF100 &ndash; LF106</div>
+          <div class="card-top">
+            <span class="icon-box teal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 11 15"/><path d="M15.5 7.5 13 15"/><path d="M9 6h6"/></svg>
+            </span>
+            <span class="card-tag">LF100 &ndash; LF107</span>
+          </div>
           <h3>SQL &amp; Python Pipeline DAG</h3>
-          <p>Parses SQL streaming tables, materialized views, views, flows, and both classic <code>dlt</code> and modern <code>pyspark.pipelines as dp</code> decorators into a <code>petgraph</code> DAG with Tarjan SCC cycle detection.</p>
+          <p>Parses SQL streaming tables, materialized views, views, flows, and both <code>dlt</code> and <code>pyspark.pipelines as dp</code> decorators (including static <code>for</code> loops) into a <code>petgraph</code> DAG with Tarjan SCC cycles &amp; <code>LF107</code> column checks.</p>
         </div>
         <div class="card">
-          <div class="card-tag">LF200 &ndash; LF213</div>
+          <div class="card-top">
+            <span class="icon-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <span class="card-tag">LF200 &ndash; LF213</span>
+          </div>
           <h3>Expectations &amp; Dry-Run</h3>
           <p>Detects contradictory and tautological constraints, gold/PII tables missing <code>expect_or_fail</code>, and evaluates row counters locally via DataFusion 55 + <code>deltalake-core</code> 1.1.5.</p>
         </div>
         <div class="card">
-          <div class="card-tag">LF300 &ndash; LF305</div>
-          <h3>Auto-CDC Invariants</h3>
-          <p>Validates <code>APPLY CHANGES INTO</code>, <code>AUTO CDC INTO</code>, and <code>create_auto_cdc_flow</code> for missing <code>keys</code>, missing <code>sequence_by</code>, invalid SCD types, target streaming tables, and <code>track_history</code> rules.</p>
+          <div class="card-top">
+            <span class="icon-box teal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            </span>
+            <span class="card-tag">LF300 &ndash; LF305</span>
+          </div>
+          <h3>Auto-CDC Invariants &amp; SCD1/2</h3>
+          <p>Validates <code>APPLY CHANGES INTO</code>, <code>AUTO CDC INTO</code>, and <code>create_auto_cdc_flow</code>, and simulates SCD Type 1 deduplication and Type 2 <code>__START_AT</code> / <code>__END_AT</code> history in DataFusion.</p>
         </div>
         <div class="card">
-          <div class="card-tag">LF400 &ndash; LF402</div>
+          <div class="card-top">
+            <span class="icon-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </span>
+            <span class="card-tag">LF400 &ndash; LF402</span>
+          </div>
           <h3>Pipe Syntax (|&gt;) &amp; SQL</h3>
-          <p>Reuses <code>pipesql-core 0.2.2</code> for Databricks Pipe SQL errors (<code>LF400</code>/<code>LF401</code>), validates explicit SELECT expectation columns (<code>LF107</code>), and expands static Python <code>for</code> loops.</p>
+          <p>Reuses <code>pipesql-core 0.2.2</code> to validate Databricks Pipe SQL operators (<code>LF400</code>/<code>LF401</code>), lower queries to DataFusion, and check standard Databricks SQL via <code>sqlparser</code> (<code>LF402</code>).</p>
         </div>
         <div class="card">
-          <div class="card-tag">v0.2.0 DX</div>
-          <h3>Policy, Diff, LSP &amp; GitHub Action</h3>
-          <p>Includes <code>.lakeflow.toml</code> policy + inline ignores, Auto-CDC SCD1/2 dry-run simulation, <code>plan --compare</code> target diffs, stdio <code>lakeflow-local lsp</code> with hover docs, and root <code>action.yml</code>.</p>
+          <div class="card-top">
+            <span class="icon-box teal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            </span>
+            <span class="card-tag">v0.2.0 DX</span>
+          </div>
+          <h3>Policy, Diff, LSP &amp; Action</h3>
+          <p>Configure rules via <code>.lakeflow.toml</code> and inline <code>lakeflow:ignore</code> comments, diff targets with <code>plan --compare</code>, run stdio <code>lakeflow-local lsp</code> with hover docs, and wire PR CI with <code>action.yml</code>.</p>
         </div>
       </div>
     </div>
@@ -354,47 +521,49 @@
       <div class="sec-head">
         <div class="sec-eyebrow">Architecture</div>
         <h2>Five Clean, Acyclic Rust Crates</h2>
-        <p class="sec-sub">MSRV <code>1.95.0</code>, Edition <code>2024</code>, <code>unsafe_code = "forbid"</code>, and zero <code>unwrap()</code>/<code>expect()</code> in libraries.</p>
+        <p class="sec-sub">MSRV <code>1.95.0</code>, Edition <code>2024</code>, <code>unsafe_code = "forbid"</code>, and zero <code>unwrap()</code>/<code>expect()</code> in library crates.</p>
       </div>
       <div class="arch-wrap">
-        <img src="assets/architecture.png" alt="lakeflow-local 5-crate Rust architecture diagram" />
+        <img src="assets/architecture.png" alt="lakeflow-local v0.2.0 5-crate Rust architecture diagram" />
       </div>
     </div>
   </section>
 
-  <section>
+  <section id="showcase">
     <div class="container">
       <div class="sec-head">
         <div class="sec-eyebrow">In Practice</div>
-        <h2>Passing vs. Broken PR Examples</h2>
-        <p class="sec-sub">Try both self-contained examples right from the repo under <code>examples/</code>.</p>
+        <h2>Real CLI Output, Zero Hand-Waving</h2>
+        <p class="sec-sub">Every snippet below runs verbatim against the self-contained projects under <code>examples/</code>.</p>
       </div>
-      <div class="term-grid">
-        <div class="term">
-          <div class="term-head">
-            <span>examples/valid-medallion</span>
-            <span class="pill-ok">EXIT 0</span>
-          </div>
-          <pre><span class="c-dim">$</span> lakeflow-local validate --path examples/valid-medallion \
+      <div class="showcase-tabs" role="tablist">
+        <button class="sc-tab active" data-sc="pr" type="button">Passing vs Broken PR</button>
+        <button class="sc-tab" data-sc="cdc" type="button">DataFusion &amp; Auto-CDC SCD2</button>
+        <button class="sc-tab" data-sc="diff" type="button">Target Diff (dev &rarr; prod)</button>
+        <button class="sc-tab" data-sc="policy" type="button">Policy (.lakeflow.toml) &amp; LSP</button>
+      </div>
+
+      <div class="sc-panel active" id="sc-pr">
+        <div class="term-grid">
+          <div class="term">
+            <div class="term-head">
+              <span>examples/valid-medallion</span>
+              <span class="pill-ok">EXIT 0</span>
+            </div>
+            <pre><span class="c-dim">$</span> lakeflow-local validate --path examples/valid-medallion \
     --target prod --format text --fail-on warning
 <span class="c-ok">OK &mdash; 0 errors, 0 warnings, 0 notes (6 ms)</span>
 
-<span class="c-dim">$</span> lakeflow-local test --path examples/valid-medallion \
-    --fixtures fixtures --format text --fail-on error
-Loaded 2 fixture(s), evaluated 4 dataset(s) (33 ms)
-  - bronze_orders (sql): 4 row(s) in, 4 row(s) out
-  - silver_orders (pipe_sql): 4 row(s) in, 4 row(s) out
-      <span class="c-ok">[PASS]</span> valid_order_id (expect_or_fail): 4/4
-      <span class="c-ok">[PASS]</span> positive_amount (expect_or_drop): 4/4
-  - gold_daily_revenue (sql): 2 row(s) in, 2 row(s) out
-      <span class="c-ok">[PASS]</span> non_negative_revenue (expect_or_fail): 2/2</pre>
-        </div>
-        <div class="term">
-          <div class="term-head">
-            <span>examples/broken-medallion</span>
-            <span class="pill-err">EXIT 3</span>
+<span class="c-dim">$</span> lakeflow-local validate --path examples/valid-medallion \
+    --target prod --format sarif --fail-on warning &gt; results.sarif
+<span class="c-dim"># OASIS SARIF 2.1.0 &middot; ready for github/codeql-action/upload-sarif@v3</span></pre>
           </div>
-          <pre><span class="c-dim">$</span> lakeflow-local validate --path examples/broken-medallion \
+          <div class="term">
+            <div class="term-head">
+              <span>examples/broken-medallion</span>
+              <span class="pill-err">EXIT 3</span>
+            </div>
+            <pre><span class="c-dim">$</span> lakeflow-local validate --path examples/broken-medallion \
     --format text --fail-on error
 <span class="c-err">[ERROR] LF005</span> databricks.yml &mdash; Unresolved '${var.missing_env}'
 <span class="c-err">[ERROR] LF009</span> databricks.yml &mdash; Invalid Quartz cron (5 fields)
@@ -405,6 +574,88 @@ Loaded 2 fixture(s), evaluated 4 dataset(s) (33 ms)
 <span class="c-err">[ERROR] LF300</span> broken_pipeline.sql &mdash; Auto-CDC missing 'keys'
 <span class="c-err">[ERROR] LF302</span> broken_pipeline.sql &mdash; Invalid SCD type '3'
 <span class="c-err">[ERROR] LF401</span> broken_pipeline.sql &mdash; Unsupported '|&gt; RENAME'</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-panel" id="sc-cdc">
+        <div class="term">
+          <div class="term-head">
+            <span>lakeflow-local test &middot; DataFusion 55 + Auto-CDC SCD2</span>
+            <span class="pill-ok">EXIT 0</span>
+          </div>
+          <pre><span class="c-dim">$</span> lakeflow-local test --path examples/valid-medallion \
+    --fixtures fixtures --format text --fail-on error
+Loaded 2 fixture(s), evaluated 5 dataset(s)
+  - bronze_orders (sql): 4 row(s) in, 4 row(s) out
+  - silver_orders (pipe_sql): 4 row(s) in, 4 row(s) out
+      <span class="c-ok">[PASS]</span> valid_order_id (expect_or_fail): passed=4/4 failed=0
+      <span class="c-ok">[PASS]</span> positive_amount (expect_or_drop): passed=4/4 failed=0
+  - gold_daily_revenue (sql): 2 row(s) in, 2 row(s) out
+      <span class="c-ok">[PASS]</span> non_negative_revenue (expect_or_fail): passed=2/2 failed=0
+  - bronze_customers (fixture): 3 row(s) in, 3 row(s) out
+  - dim_customers (auto_cdc_scd2): 3 row(s) in, 3 row(s) out</pre>
+        </div>
+      </div>
+
+      <div class="sc-panel" id="sc-diff">
+        <div class="term">
+          <div class="term-head">
+            <span>lakeflow-local plan --compare</span>
+            <span class="pill-or">DEV &rarr; PROD</span>
+          </div>
+          <pre><span class="c-dim">$</span> lakeflow-local plan --path examples/valid-medallion \
+    --target dev --compare prod --format text
+Plan Diff: lakeflow_medallion_example (dev -&gt; prod)
+Variables:
+  <span class="c-warn">~ schema:</span> "orders_dev" -&gt; "orders_prod"
+Pipelines:
+  <span class="c-or">[modified]</span> medallion_orders
+      <span class="c-warn">~ name:</span> "[dev] medallion_orders" -&gt; "[prod] medallion_orders"
+      <span class="c-warn">~ target_schema:</span> "orders_dev" -&gt; "orders_prod"
+      <span class="c-warn">~ development:</span> true -&gt; false
+Jobs:
+  <span class="c-or">[modified]</span> run_medallion_orders
+      <span class="c-warn">~ name:</span> "[dev] run_medallion_orders" -&gt; "[prod] run_medallion_orders"</pre>
+        </div>
+      </div>
+
+      <div class="sc-panel" id="sc-policy">
+        <div class="term-grid">
+          <div class="term">
+            <div class="term-head">
+              <span>.lakeflow.toml</span>
+              <span class="pill-ok">AUTO-LOADED</span>
+            </div>
+            <pre><span class="c-or">[rules]</span>
+disable = [<span class="c-ok">"LF104"</span>]
+
+<span class="c-or">[rules.severity_overrides]</span>
+LF203 = <span class="c-ok">"error"</span>
+
+<span class="c-or">[expectations]</span>
+require_fail_on_gold = true
+gold_prefixes = [<span class="c-ok">"gold_"</span>, <span class="c-ok">"mart_"</span>]
+gold_suffixes = [<span class="c-ok">"_gold"</span>]
+pii_properties = [<span class="c-ok">"pii"</span>, <span class="c-ok">"contains_pii"</span>]</pre>
+          </div>
+          <div class="term">
+            <div class="term-head">
+              <span>Inline Ignores &amp; Stdio LSP</span>
+              <span class="pill-or">LSP 3.17</span>
+            </div>
+            <pre><span class="c-dim">-- lakeflow:ignore-next-line LF102</span>
+CREATE OR REFRESH TEMPORARY VIEW scratch AS
+SELECT * FROM LIVE.external_staging;
+
+<span class="c-dim"># In Python or YAML:</span>
+<span class="c-dim"># lakeflow:ignore LF203</span>
+
+<span class="c-dim">$</span> lakeflow-local lsp
+<span class="c-dim"># Zero-dep JSON-RPC 2.0 over stdio:</span>
+<span class="c-ok">&rarr;</span> textDocument/publishDiagnostics (.sql, .py, .yml)
+<span class="c-ok">&rarr;</span> textDocument/hover (LFxxx rule docs)</pre>
+          </div>
         </div>
       </div>
     </div>
@@ -414,30 +665,68 @@ Loaded 2 fixture(s), evaluated 4 dataset(s) (33 ms)
     <div class="container">
       <div class="sec-head">
         <div class="sec-eyebrow">Stable Rule Catalog</div>
-        <h2>Predictable Diagnostic IDs</h2>
+        <h2>39 Predictable Diagnostic IDs</h2>
         <p class="sec-sub">Deterministic exit codes: <code>0</code> clean &middot; <code>1</code> runtime/IO &middot; <code>2</code> usage &middot; <code>3</code> policy failure.</p>
       </div>
-      <table>
-        <thead>
-          <tr><th>Band</th><th>Category</th><th>Key Checks</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>LF001&ndash;LF013</code></td><td>Asset Bundles</td><td>YAML schema, include globs, unresolved/cyclic vars, targets, missing paths, Quartz cron, job DAGs, hardcoded secrets</td></tr>
-          <tr><td><code>LF100&ndash;LF106</code></td><td>Pipeline DAG</td><td>Parse errors, Tarjan SCC cycles, missing upstreams, duplicate definitions, orphaned views, streaming mismatches</td></tr>
-          <tr><td><code>LF200&ndash;LF204</code></td><td>Expectations</td><td>Syntax errors, duplicate names, contradictory predicates, gold/PII missing fail policy, constant predicates</td></tr>
-          <tr><td><code>LF210&ndash;LF213</code></td><td>Dry-Run (DataFusion)</td><td><code>expect_or_fail</code> violations, <code>expect_or_drop</code> row counts, retaining <code>expect</code> warnings, execution errors</td></tr>
-          <tr><td><code>LF300&ndash;LF305</code></td><td>Auto-CDC</td><td>Missing <code>keys</code>, missing <code>sequence_by</code>, invalid SCD type, missing target streaming table, <code>track_history</code> mismatch</td></tr>
-          <tr><td><code>LF400&ndash;LF402</code></td><td>SQL &amp; Pipe Syntax</td><td><code>pipesql-core</code> syntax &amp; Databricks dialect errors (<code>|&gt; RENAME</code>, <code>|&gt; DISTINCT</code>), <code>sqlparser</code> checks</td></tr>
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Band</th><th>Category</th><th>Count</th><th>Key Checks</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>LF001&ndash;LF013</code></td><td>Asset Bundles</td><td>13</td><td>YAML schema, include globs, unresolved/cyclic vars, targets, missing paths, Quartz cron, job DAGs, hardcoded secrets</td></tr>
+            <tr><td><code>LF100&ndash;LF107</code></td><td>Pipeline DAG</td><td>8</td><td>Parse errors, Tarjan SCC cycles, missing upstreams, duplicates, orphaned views, streaming mismatches, unknown expectation column (<code>LF107</code>)</td></tr>
+            <tr><td><code>LF200&ndash;LF204</code></td><td>Expectations</td><td>5</td><td>Syntax errors, duplicate names, contradictory predicates, gold/PII missing fail policy, constant predicates</td></tr>
+            <tr><td><code>LF210&ndash;LF213</code></td><td>Dry-Run (DataFusion)</td><td>4</td><td><code>expect_or_fail</code> violations, <code>expect_or_drop</code> row counts, retaining <code>expect</code> warnings, execution errors</td></tr>
+            <tr><td><code>LF300&ndash;LF305</code></td><td>Auto-CDC</td><td>6</td><td>Missing <code>keys</code>, missing <code>sequence_by</code>, invalid SCD type, missing target streaming table, <code>track_history</code> mismatch</td></tr>
+            <tr><td><code>LF400&ndash;LF402</code></td><td>SQL &amp; Pipe Syntax</td><td>3</td><td><code>pipesql-core</code> syntax &amp; Databricks dialect errors (<code>|&gt; RENAME</code>, <code>|&gt; DISTINCT</code>), <code>sqlparser</code> checks</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-cta">
+        <span style="color:var(--muted);font-size:0.9rem;">Search, filter by severity/category, and copy <code>.lakeflow.toml</code> snippets for any rule.</span>
+        <a class="btn btn-primary" href="rules.html">Explore All 39 Rules &rarr;</a>
+      </div>
     </div>
   </section>
 
-  <section>
+  <section id="deploy">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-eyebrow">Deploy Everywhere</div>
+        <h2>Fits Every CI Pipeline &amp; Editor</h2>
+        <p class="sec-sub">Zero runtime dependencies, single static Rust binary, non-root containers, and native SARIF 2.1.0.</p>
+      </div>
+      <div class="grid-4">
+        <div class="card">
+          <div class="card-tag" style="display:inline-block;margin-bottom:10px;">GitHub Actions</div>
+          <h3>Code Scanning SARIF</h3>
+          <p>Drop in <code>david-engelmann/lakeflow-local@v0.2.0</code> and upload findings directly to PR Security annotations.</p>
+        </div>
+        <div class="card">
+          <div class="card-tag" style="display:inline-block;margin-bottom:10px;">GHCR Container</div>
+          <h3>Non-Root OCI Image</h3>
+          <p>Pull <code>ghcr.io/david-engelmann/lakeflow-local:v0.2.0</code> for GitLab CI, Buildkite, Jenkins, or local Docker runs.</p>
+        </div>
+        <div class="card">
+          <div class="card-tag" style="display:inline-block;margin-bottom:10px;">Editor LSP</div>
+          <h3>VS Code, Neovim &amp; Helix</h3>
+          <p>Point any LSP 3.17 client at <code>lakeflow-local lsp</code> for live diagnostics and rule hover docs over stdio.</p>
+        </div>
+        <div class="card">
+          <div class="card-tag" style="display:inline-block;margin-bottom:10px;">Air-Gapped Ready</div>
+          <h3>Binaries &amp; Checksums</h3>
+          <p>Signed-off SHA-256 Linux tarballs (plus advisory macOS builds) and <code>cargo-binstall</code> metadata for fast offline rollout.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt">
     <div class="container">
       <div class="sec-head">
         <div class="sec-eyebrow">Ecosystem</div>
-        <h2>Part of <a href="https://localhouse.dev" style="color:var(--teal);text-decoration:underline;">localhouse.dev</a></h2>
+        <h2>Part of <a href="https://localhouse.dev" style="color:var(--teal);text-decoration:underline;text-underline-offset:4px;">localhouse.dev</a></h2>
         <p class="sec-sub">Offline-first Rust tooling for modern lakehouse development and deterministic CI.</p>
       </div>
       <div class="eco-links">
@@ -451,22 +740,53 @@ Loaded 2 fixture(s), evaluated 4 dataset(s) (33 ms)
   </section>
 
   <footer>
-    <div class="container foot-inner">
-      <span>MIT License &middot; &copy; 2026 David Engelmann &middot; Not affiliated with or endorsed by Databricks.</span>
-      <div style="display:flex;gap:16px;">
-        <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/COMPATIBILITY.md">Compatibility</a>
-        <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/ROADMAP.md">Roadmap</a>
-        <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/SECURITY.md">Security</a>
+    <div class="container">
+      <div class="foot-grid">
+        <div>
+          <a class="brand" href="#" style="margin-bottom:10px;">
+            <span class="brand-pill">LF</span>
+            <span>lakeflow-local</span>
+          </a>
+          <p style="color:var(--dim);font-size:0.84rem;max-width:300px;margin-top:8px;">
+            Offline Databricks Asset Bundles &amp; Lakeflow / DLT DAG, expectation, and Auto-CDC validator written in Rust.
+          </p>
+        </div>
+        <div class="foot-col">
+          <h4>Product</h4>
+          <a href="docs.html">Documentation</a>
+          <a href="rules.html">Rule Catalog (39)</a>
+          <a href="demo.html">Interactive Playground</a>
+          <a href="#benchmarks">Benchmarks</a>
+        </div>
+        <div class="foot-col">
+          <h4>Project</h4>
+          <a href="https://github.com/david-engelmann/lakeflow-local">GitHub Repository</a>
+          <a href="https://github.com/david-engelmann/lakeflow-local/releases/tag/v0.2.0">Release v0.2.0</a>
+          <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/CHANGELOG.md">Changelog</a>
+          <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/ROADMAP.md">Roadmap</a>
+        </div>
+        <div class="foot-col">
+          <h4>Governance</h4>
+          <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/COMPATIBILITY.md">Compatibility</a>
+          <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/docs/DEPLOYING.md">Deploying Runbook</a>
+          <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/SECURITY.md">Security</a>
+          <a href="https://github.com/david-engelmann/lakeflow-local/blob/main/LICENSE">MIT License</a>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>MIT License &middot; &copy; 2026&ndash;2027 David Engelmann &middot; Not affiliated with or endorsed by Databricks.</span>
+        <a href="https://localhouse.dev" style="color:var(--teal);font-family:'SF Mono',Menlo,monospace;">localhouse.dev</a>
       </div>
     </div>
   </footer>
 
   <script>
     const cmds = {
+      gha: "- uses: actions/checkout@v7\n- uses: david-engelmann/lakeflow-local@v0.2.0\n  with:\n    path: .\n    target: prod\n    sarif-file: results.sarif\n- uses: github/codeql-action/upload-sarif@v3\n  with:\n    sarif_file: results.sarif",
       cargo: "cargo install --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli",
       binstall: "cargo binstall --git https://github.com/david-engelmann/lakeflow-local lakeflow-cli",
-      docker: "docker build -t lakeflow-local . && docker run --rm -v \"$PWD:/workspace\" lakeflow-local validate --path . --format sarif",
-      gha: "- uses: actions/checkout@v7\n- uses: david-engelmann/lakeflow-local@v0.2.0\n  with:\n    path: .\n    target: prod\n    sarif-file: results.sarif\n- uses: github/codeql-action/upload-sarif@v3\n  with:\n    sarif_file: results.sarif"
+      docker: "docker run --rm -v \"$PWD:/workspace\" \\\n  ghcr.io/david-engelmann/lakeflow-local:v0.2.0 \\\n  validate --path . --target prod --format sarif",
+      binary: "curl -fsSL https://github.com/david-engelmann/lakeflow-local/releases/download/v0.2.0/lakeflow-local-v0.2.0-x86_64-unknown-linux-gnu.tar.gz \\\n  | tar -xz && ./lakeflow-local --version"
     };
     const tabs = document.querySelectorAll(".install-tab");
     const pre = document.getElementById("install-text");
@@ -477,16 +797,30 @@ Loaded 2 fixture(s), evaluated 4 dataset(s) (33 ms)
         btn.classList.add("active");
         pre.textContent = cmds[btn.dataset.tab] || "";
         copyBtn.textContent = "Copy";
+        copyBtn.classList.remove("copied");
       });
     });
     copyBtn.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(pre.textContent || "");
         copyBtn.textContent = "Copied!";
-        setTimeout(() => { copyBtn.textContent = "Copy"; }, 1400);
+        copyBtn.classList.add("copied");
+        setTimeout(() => { copyBtn.textContent = "Copy"; copyBtn.classList.remove("copied"); }, 1400);
       } catch (_) {
         copyBtn.textContent = "Select & Copy";
       }
+    });
+
+    const scTabs = document.querySelectorAll(".sc-tab");
+    const scPanels = document.querySelectorAll(".sc-panel");
+    scTabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        scTabs.forEach((t) => t.classList.remove("active"));
+        scPanels.forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        const target = document.getElementById("sc-" + btn.dataset.sc);
+        if (target) target.classList.add("active");
+      });
     });
   </script>
 </body>

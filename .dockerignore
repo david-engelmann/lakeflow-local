@@ -1,0 +1,9 @@
+.git
+target
+dist
+site
+docs
+.agent
+proptest-regressions
+*.sarif
+.DS_Store
