@@ -120,8 +120,13 @@
     .tab-btn:hover { color: var(--text); }
     .tab-btn.active { color: #fafafa; border-bottom-color: var(--accent); background: rgba(249,115,22,0.08); }
     .out-tab.active { border-bottom-color: var(--teal); background: rgba(16,185,129,0.08); }
-    .out-tools { display: flex; gap: 6px; padding: 6px 10px; flex-shrink: 0; }
-    .tool-btn { padding: 4px 9px; font-size: 0.72rem; border-radius: 6px; background: var(--panel-alt); }
+    .out-tools {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 14px; background: #101116; border-bottom: 1px solid var(--border);
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.72rem; color: var(--dim);
+    }
+    .out-tools-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .tool-btn { padding: 4px 10px; font-size: 0.73rem; border-radius: 6px; background: var(--panel-alt); }
     .tool-btn:hover { border-color: var(--teal); color: #6ee7b7; }
 
     textarea#editor {
@@ -232,9 +237,12 @@
             <button class="tab-btn out-tab" data-out="sarif" type="button">SARIF 2.1.0</button>
             <button class="tab-btn out-tab" data-out="markdown" type="button">PR Markdown</button>
             <button class="tab-btn out-tab" data-out="dag" type="button">Interactive DAG</button>
-            <button class="tab-btn out-tab" data-out="dryrun" type="button">DataFusion Dry-Run</button>
+            <button class="tab-btn out-tab" data-out="dryrun" type="button">Dry-Run</button>
           </div>
-          <div class="out-tools">
+        </div>
+        <div class="out-tools">
+          <span id="out-meta">Secret-scrubbed browser simulation</span>
+          <div class="out-tools-btns">
             <button class="tool-btn" id="copy-out-btn" type="button">Copy Output</button>
             <button class="tool-btn" id="dl-sarif-btn" type="button">Download .sarif</button>
           </div>
@@ -801,6 +809,16 @@
       const pill = document.getElementById("exit-pill");
       if (errs > 0) { pill.textContent = `EXIT 3 · ${errs} ERR`; pill.className = "pill err"; }
       else { pill.textContent = `EXIT 0 · PASS`; pill.className = "pill ok"; }
+
+      const metaLabels = {
+        diagnostics: `${errs} error(s) · ${warns} warning(s) · secret-scrubbed`,
+        sarif: "OASIS SARIF 2.1.0 · GitHub Code Scanning ready",
+        markdown: "GitHub PR summary table · Markdown",
+        dag: `Topological SVG · ${r.nodes.length} node(s), ${r.edges.length} edge(s)`,
+        dryrun: `Simulated rows · ${r.dryRun.length} SQL expectation set(s), ${r.scdFlows.length} CDC flow(s)`
+      };
+      const metaEl = document.getElementById("out-meta");
+      if (metaEl) metaEl.textContent = metaLabels[activeOut] || "";
 
       if (activeOut === "diagnostics") {
         if (!r.diags.length) {
